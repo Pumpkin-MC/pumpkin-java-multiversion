@@ -13,7 +13,7 @@ use crate::remap::{
     data_component_type_id_remap::{
         remap_data_component_type_id_for_version, remap_data_component_type_id_from_version,
     },
-    entity_id_remap::remap_entity_id_for_version,
+    entity_id_remap::{remap_entity_id_for_version, remap_entity_id_from_version},
     sound_id_remap::{remap_sound_id_for_version, remap_sound_id_from_version},
 };
 
@@ -218,14 +218,17 @@ pub fn to_current(
             prefix.write_f32_be(read.get_f32_be().ok()?).ok()?;
             copy_var_int(read, &mut prefix)?; // animation
             sound_to_current(read, version, &mut prefix)?;
-            // The effects end where core's decoder stops
-            let prefix_len = prefix.len();
-            prefix.extend_from_slice(read);
-            let mut payload = prefix.as_slice();
-            deserialize(id, &mut payload).ok()?;
-            let used = prefix.len() - payload.len();
-            out.extend_from_slice(&prefix[..used]);
-            *read = &read[used - prefix_len..];
+            // The effects end where core's decoder stops, reading the converted prefix first
+            let mut chained = std::io::Read::chain(prefix.as_slice(), *read);
+            deserialize(id, &mut chained).ok()?;
+            let (rest_of_prefix, rest) = chained.into_inner();
+            if !rest_of_prefix.is_empty() {
+                return None;
+            }
+            let used = read.len() - rest.len();
+            out.extend_from_slice(&prefix);
+            out.extend_from_slice(&read[..used]);
+            *read = rest;
         }
         DataComponent::Equippable => {
             let format = EquippableFormat::of(version);
@@ -233,8 +236,7 @@ pub fn to_current(
             sound_to_current(read, version, out)?;
             copy_optional_string(read, out)?; // asset
             copy_optional_string(read, out)?; // camera overlay
-            // Entity type ids are kept: there is no map back
-            copy_entity_types(read, out, |id| id)?;
+            copy_entity_types(read, out, |id| remap_entity_id_from_version(id, version))?;
             for _ in 0..3 {
                 copy_bool(read, out)?;
             }

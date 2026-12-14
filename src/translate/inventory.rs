@@ -651,7 +651,6 @@ fn component_payload_to_current(
         | DataComponent::Instrument
         | DataComponent::Profile
         | DataComponent::Bees
-        | DataComponent::Equippable
             if show_flags =>
         {
             return None;

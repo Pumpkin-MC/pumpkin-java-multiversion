@@ -57,6 +57,11 @@ pub fn generate(core_packets: &str) -> String {
         append(&mut table, version, &core);
         write_table(&table);
     }
+    let shared = shared_ids(&table);
+    assert!(
+        shared.is_empty(),
+        "{DIR}: packets share a wire id in one version: {shared:?}"
+    );
     let stale = stale_ids(&table, &core);
     assert!(
         stale.is_empty(),
@@ -243,6 +248,27 @@ fn stale_ids(table: &Table, core: &BTreeMap<Key, i16>) -> Vec<String> {
         .collect()
 }
 
+/// Packets that share an id with another packet of the same direction and state in one version.
+/// Every row counts, including those the current version no longer has.
+fn shared_ids(table: &Table) -> Vec<String> {
+    let mut seen: BTreeMap<(usize, usize, usize, i16), &str> = BTreeMap::new();
+    let mut shared = Vec::new();
+    for ((direction, state, name), packet) in &table.packets {
+        for (column, &id) in packet.ids.iter().enumerate() {
+            if id == -1 {
+                continue;
+            }
+            if let Some(other) = seen.insert((*direction, *state, column, id), name) {
+                shared.push(format!(
+                    "{} {} {}: {other} and {name} as {id}",
+                    DIRECTIONS[*direction], STATES[*state], table.versions[column]
+                ));
+            }
+        }
+    }
+    shared
+}
+
 fn ids_literal(ids: &[i16]) -> String {
     let ids: Vec<String> = ids.iter().map(i16::to_string).collect();
     format!("[{}]", ids.join(", "))
@@ -317,23 +343,17 @@ fn lookup_tables(table: &Table, direction: usize, prefix: &str) -> (String, Stri
         let mut per_version = Vec::new();
         for column in 0..versions {
             let mut ids = Vec::<i16>::new();
-            for (name, packet) in state_packets(table, direction, state) {
+            // `shared_ids` guarantees one packet per key
+            for (_, packet) in state_packets(table, direction, state) {
                 let (current_id, client_id) = (packet.ids[current], packet.ids[column]);
                 if current_id == -1 || client_id == -1 {
                     continue;
                 }
-                let (key, value) = if serverbound {
-                    (client_id, current_id)
+                if serverbound {
+                    set(&mut ids, client_id, current_id);
                 } else {
-                    (current_id, client_id)
-                };
-                set(&mut ids, key, value).unwrap_or_else(|| {
-                    panic!(
-                        "{name} shares id {key} with another packet in {} for {}",
-                        state_path(direction, state),
-                        table.versions[column]
-                    )
-                });
+                    set(&mut ids, current_id, client_id);
+                }
             }
             let index = unique
                 .iter()
@@ -358,11 +378,10 @@ fn lookup_tables(table: &Table, direction: usize, prefix: &str) -> (String, Stri
     (statics, per_state.join(", "))
 }
 
-/// Fills `key`; `None` when another packet already holds it.
-fn set(ids: &mut Vec<i16>, key: i16, value: i16) -> Option<()> {
+fn set(ids: &mut Vec<i16>, key: i16, value: i16) {
     let key = usize::try_from(key).unwrap();
     if ids.len() <= key {
         ids.resize(key + 1, -1);
     }
-    (ids[key] == -1).then(|| ids[key] = value)
+    ids[key] = value;
 }

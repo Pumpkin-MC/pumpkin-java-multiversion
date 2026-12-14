@@ -134,6 +134,16 @@ aliases = ["SERVER_DIFFICULTY"]
 1_21_5 = 10
 26_4 = 11
 
+[CHAT]
+aliases = ["CHAT_MESSAGE"]
+1_7_2 = 2
+1_9 = 15
+1_13 = 14
+1_15 = 15
+1_16 = 14
+1_17 = 15
+1_19 = -1
+
 [CHAT_PREVIEW_PACKET]
 1_19 = 12
 1_19_3 = -1
@@ -986,13 +996,6 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 26_4 = 66
 
 [PLAYER_CHAT]
-aliases = ["CHAT_MESSAGE", "CHAT"]
-1_7_2 = 2
-1_9 = 15
-1_13 = 14
-1_15 = 15
-1_16 = 14
-1_17 = 15
 1_19 = 48
 1_19_1 = 51
 1_19_3 = 49

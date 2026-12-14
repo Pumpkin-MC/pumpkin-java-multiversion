@@ -153,7 +153,9 @@ const REMAPS: &[Remap] = &[
     Remap::new("block_state", "blockstates", Ty::U16).zero_on_miss(),
     Remap::new("custom_stat_id", "statistics", Ty::U32),
     Remap::new("data_component_type_id", "data_component_type", Ty::U32).reverse(),
-    Remap::new("entity_id", "entities", Ty::U16).zero_on_miss(),
+    Remap::new("entity_id", "entities", Ty::U16)
+        .zero_on_miss()
+        .reverse(),
     Remap::new("item_id", "items", Ty::U16)
         .zero_on_chain_miss()
         .reverse(),
@@ -361,6 +363,9 @@ fn remap_fn(out: &mut String, name: &str, ty: Ty, tables: &[(&[&str], String)], 
 /// entries to a similar older one), the lowest current id wins: originals come before the
 /// additions that fall back to them, so a 1.21.6 diamond sword maps back to the diamond sword,
 /// not the diamond spear.
+// TODO: an addition registered before the entry it falls back to wins instead. Via's diff files
+// carry no names; pick the current id by registry name (core's registries plus the older
+// version's names) or from ViaVersion's upgrade mappings.
 fn reverse(table: &[u32], size: usize) -> Vec<u32> {
     let mut result = vec![0; size];
     for (current, &older) in table.iter().enumerate() {
@@ -408,8 +413,9 @@ impl Ids {
                     );
                     let mut prev = 0;
                     (0..size)
-                        .map(|_| {
-                            prev += read_zigzag(&mut read).unwrap_or(0);
+                        .map(|index| {
+                            prev += read_zigzag(&mut read)
+                                .unwrap_or_else(|| panic!("{at}: truncated at entry {index}"));
                             prev
                         })
                         .collect()
@@ -419,7 +425,7 @@ impl Ids {
             1 => {
                 let shifts = match (section.get_int_array("at"), section.get_int_array("to")) {
                     (Some(at), Some(to)) => at.iter().copied().zip(to.iter().copied()).collect(),
-                    _ => at_value_pairs(&byte_array(section, at)),
+                    _ => at_value_pairs(&byte_array(section, at), at),
                 };
                 let size = size();
                 let mut ids: Vec<i32> = (0..size as i32).collect();
@@ -435,7 +441,7 @@ impl Ids {
             2 => {
                 let changes = match (section.get_int_array("at"), section.get_int_array("val")) {
                     (Some(at), Some(val)) => at.iter().copied().zip(val.iter().copied()).collect(),
-                    _ => at_value_pairs(&byte_array(section, at)),
+                    _ => at_value_pairs(&byte_array(section, at), at),
                 };
                 let size = size();
                 let mut ids: Vec<i32> = if section.get("nofill").is_none() {
@@ -498,14 +504,18 @@ fn read_zigzag(bytes: &mut &[u8]) -> Option<i32> {
     Some((value >> 1) as i32 ^ -((value & 1) as i32))
 }
 
-/// Delta coded `(at, value)` pairs of the compact shift and change strategies.
-fn at_value_pairs(bytes: &[u8]) -> Vec<(i32, i32)> {
+/// Delta coded `(at, value)` pairs of the compact shift and change strategies. The stream may
+/// only end after a complete pair.
+fn at_value_pairs(bytes: &[u8], label: &str) -> Vec<(i32, i32)> {
     let mut read = bytes;
     let (mut at, mut value) = (-1, 0);
     let mut pairs = Vec::new();
-    while let Some(diff_at) = read_var_int(&mut read) {
-        at += 1 + diff_at;
-        value += read_zigzag(&mut read).unwrap_or(0);
+    while !read.is_empty() {
+        let pair = pairs.len();
+        at += 1 + read_var_int(&mut read)
+            .unwrap_or_else(|| panic!("{label}: truncated index of pair {pair}"));
+        value +=
+            read_zigzag(&mut read).unwrap_or_else(|| panic!("{label}: no value for pair {pair}"));
         pairs.push((at, value));
     }
     pairs
