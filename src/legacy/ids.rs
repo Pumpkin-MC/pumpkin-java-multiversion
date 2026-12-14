@@ -111,7 +111,7 @@ mod tests {
     }
 
     #[test]
-    fn renamed_packets_use_the_older_row() {
+    fn renamed_packets_keep_their_older_ids() {
         let version = JavaMinecraftVersion::V_1_21_11;
         let swing = serverbound::play::SWING.to_id(version);
         assert_eq!(

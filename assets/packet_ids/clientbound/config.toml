@@ -1,6 +1,6 @@
 # Each packet lists the versions its id changed in; an id holds until the next listed
-# version, -1 where the packet doesn't exist. `older_name`: a renamed packet's row for
-# the versions before the rename. `aliases`: other names for the packet's constant.
+# version, -1 where the packet doesn't exist. `aliases`: other names for the packet's
+# constant, such as its names before a rename.
 
 [CLEAR_DIALOG]
 1_21_6 = 17

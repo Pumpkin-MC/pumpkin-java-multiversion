@@ -1,6 +1,6 @@
 # Each packet lists the versions its id changed in; an id holds until the next listed
-# version, -1 where the packet doesn't exist. `older_name`: a renamed packet's row for
-# the versions before the rename. `aliases`: other names for the packet's constant.
+# version, -1 where the packet doesn't exist. `aliases`: other names for the packet's
+# constant, such as its names before a rename.
 
 [ACKNOWLEDGE_PLAYER_DIGGING]
 1_14_4 = 92
@@ -133,25 +133,6 @@ aliases = ["SERVER_DIFFICULTY"]
 1_20_2 = 11
 1_21_5 = 10
 26_4 = 11
-
-[CHAT]
-1_7_2 = 2
-1_9 = 15
-1_13 = 14
-1_15 = 15
-1_16 = 14
-1_17 = 15
-1_19 = 48
-1_19_1 = 51
-1_19_3 = 49
-1_19_4 = 53
-1_20_2 = 55
-1_20_5 = 57
-1_21_2 = 59
-1_21_5 = 58
-1_21_9 = 63
-26_1 = 65
-26_2 = -1
 
 [CHAT_PREVIEW_PACKET]
 1_19 = 12
@@ -847,13 +828,6 @@ aliases = ["MOVE_MINECART"]
 26_3 = 56
 26_4 = 57
 
-[MOVE_PLAYER_ROT]
-1_21_2 = 67
-1_21_5 = 66
-1_21_9 = 71
-26_1 = 73
-26_2 = -1
-
 [MOVE_VEHICLE]
 1_9 = 41
 1_13 = 43
@@ -1012,9 +986,23 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 26_4 = 66
 
 [PLAYER_CHAT]
-aliases = ["CHAT_MESSAGE"]
-older_name = "CHAT"
-26_2 = 65
+aliases = ["CHAT_MESSAGE", "CHAT"]
+1_7_2 = 2
+1_9 = 15
+1_13 = 14
+1_15 = 15
+1_16 = 14
+1_17 = 15
+1_19 = 48
+1_19_1 = 51
+1_19_3 = 49
+1_19_4 = 53
+1_20_2 = 55
+1_20_5 = 57
+1_21_2 = 59
+1_21_5 = 58
+1_21_9 = 63
+26_1 = 65
 26_3 = 66
 26_4 = 67
 
@@ -1151,8 +1139,11 @@ aliases = ["PLAYER_POSITION_AND_LOOK"]
 26_4 = 74
 
 [PLAYER_ROTATION]
-older_name = "MOVE_PLAYER_ROT"
-26_2 = 73
+aliases = ["MOVE_PLAYER_ROT"]
+1_21_2 = 67
+1_21_5 = 66
+1_21_9 = 71
+26_1 = 73
 26_3 = 74
 26_4 = 75
 
@@ -1549,29 +1540,6 @@ aliases = ["WORLD_BORDER_WARNING_REACH"]
 26_3 = 95
 26_4 = 96
 
-[SET_CARRIED_ITEM]
-1_7_2 = 9
-1_9 = 55
-1_12 = 57
-1_12_1 = 58
-1_13 = 61
-1_14 = 63
-1_15 = 64
-1_16 = 63
-1_17 = 72
-1_19 = 71
-1_19_1 = 74
-1_19_3 = 73
-1_19_4 = 77
-1_20_2 = 79
-1_20_3 = 81
-1_20_5 = 83
-1_21_2 = 99
-1_21_5 = 98
-1_21_9 = 103
-26_1 = 105
-26_2 = -1
-
 [SET_CHUNK_CACHE_CENTER]
 aliases = ["UPDATE_VIEW_POSITION"]
 1_14 = 64
@@ -1825,9 +1793,27 @@ aliases = ["UPDATE_HEALTH"]
 26_4 = 107
 
 [SET_HELD_SLOT]
-aliases = ["HELD_ITEM_CHANGE"]
-older_name = "SET_CARRIED_ITEM"
-26_2 = 105
+aliases = ["HELD_ITEM_CHANGE", "SET_CARRIED_ITEM"]
+1_7_2 = 9
+1_9 = 55
+1_12 = 57
+1_12_1 = 58
+1_13 = 61
+1_14 = 63
+1_15 = 64
+1_16 = 63
+1_17 = 72
+1_19 = 71
+1_19_1 = 74
+1_19_3 = 73
+1_19_4 = 77
+1_20_2 = 79
+1_20_3 = 81
+1_20_5 = 83
+1_21_2 = 99
+1_21_5 = 98
+1_21_9 = 103
+26_1 = 105
 26_3 = 107
 26_4 = 108
 

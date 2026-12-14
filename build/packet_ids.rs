@@ -3,7 +3,9 @@
 //! `versions.toml` lists every version, oldest first; `<direction>/<state>.toml` lists each
 //! packet's id per version, written only where it changes. Older versions never change. The
 //! current version must match core's `packets.json`; when core moves to a new version, run a
-//! build with `PUMPKIN_PACKET_IDS_APPEND=<version folder>` to add core's ids for it.
+//! build with `PUMPKIN_PACKET_IDS_APPEND=<version folder>` to add core's ids for it. A packet
+//! core renamed then shows up as a new row next to its old one, which ends in `-1`: merge them
+//! into one row under the new name and list the old name in `aliases`.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -22,8 +24,8 @@ const VERSIONS_HEADER: &str =
 
 const STATE_HEADER: &str = "\
 # Each packet lists the versions its id changed in; an id holds until the next listed
-# version, -1 where the packet doesn't exist. `older_name`: a renamed packet's row for
-# the versions before the rename. `aliases`: other names for the packet's constant.
+# version, -1 where the packet doesn't exist. `aliases`: other names for the packet's
+# constant, such as its names before a rename.
 ";
 
 const DIRECTIONS: [&str; 2] = ["serverbound", "clientbound"];
@@ -39,8 +41,6 @@ struct Packet {
     /// The id in every version, `-1` where the version doesn't have the packet.
     ids: Vec<i16>,
     aliases: Vec<String>,
-    /// The packet's row before a rename: lookups take its ids for older versions.
-    older_name: Option<String>,
 }
 
 struct Table {
@@ -118,10 +118,6 @@ fn read_packet(versions: &[String], fields: &toml::Table) -> Result<Packet, Stri
                     packet.aliases.push(alias.to_owned());
                 }
             }
-            "older_name" => {
-                let name = value.as_str().ok_or("`older_name` is not a string")?;
-                packet.older_name = Some(name.to_owned());
-            }
             version => {
                 let column = versions
                     .iter()
@@ -170,9 +166,6 @@ fn write_table(table: &Table) {
                         .map(|alias| format!("\"{alias}\""))
                         .collect();
                     let _ = writeln!(out, "aliases = [{}]", aliases.join(", "));
-                }
-                if let Some(older_name) = &packet.older_name {
-                    let _ = writeln!(out, "older_name = \"{older_name}\"");
                 }
                 let mut previous = -1;
                 for (version, &id) in table.versions.iter().zip(&packet.ids) {
@@ -324,30 +317,23 @@ fn lookup_tables(table: &Table, direction: usize, prefix: &str) -> (String, Stri
         let mut per_version = Vec::new();
         for column in 0..versions {
             let mut ids = Vec::<i16>::new();
-            let own = state_packets(table, direction, state)
-                .map(|(_, packet)| (packet.ids[current], packet.ids[column]));
-            let renamed = state_packets(table, direction, state).filter_map(|(name, packet)| {
-                let older_name = packet.older_name.clone()?;
-                let older = table
-                    .packets
-                    .get(&(direction, state, older_name))
-                    .unwrap_or_else(|| {
-                        panic!(
-                            "{name}'s older_name is not a packet in {}",
-                            state_path(direction, state)
-                        )
-                    });
-                Some((packet.ids[current], older.ids[column]))
-            });
-            for (current_id, client_id) in own.chain(renamed) {
+            for (name, packet) in state_packets(table, direction, state) {
+                let (current_id, client_id) = (packet.ids[current], packet.ids[column]);
                 if current_id == -1 || client_id == -1 {
                     continue;
                 }
-                if serverbound {
-                    set(&mut ids, client_id, current_id);
+                let (key, value) = if serverbound {
+                    (client_id, current_id)
                 } else {
-                    set(&mut ids, current_id, client_id);
-                }
+                    (current_id, client_id)
+                };
+                set(&mut ids, key, value).unwrap_or_else(|| {
+                    panic!(
+                        "{name} shares id {key} with another packet in {} for {}",
+                        state_path(direction, state),
+                        table.versions[column]
+                    )
+                });
             }
             let index = unique
                 .iter()
@@ -372,13 +358,11 @@ fn lookup_tables(table: &Table, direction: usize, prefix: &str) -> (String, Stri
     (statics, per_state.join(", "))
 }
 
-/// Fills `key` unless an earlier packet already claimed it.
-fn set(ids: &mut Vec<i16>, key: i16, value: i16) {
+/// Fills `key`; `None` when another packet already holds it.
+fn set(ids: &mut Vec<i16>, key: i16, value: i16) -> Option<()> {
     let key = usize::try_from(key).unwrap();
     if ids.len() <= key {
         ids.resize(key + 1, -1);
     }
-    if ids[key] == -1 {
-        ids[key] = value;
-    }
+    (ids[key] == -1).then(|| ids[key] = value)
 }

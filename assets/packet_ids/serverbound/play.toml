@@ -1,6 +1,6 @@
 # Each packet lists the versions its id changed in; an id holds until the next listed
-# version, -1 where the packet doesn't exist. `older_name`: a renamed packet's row for
-# the versions before the rename. `aliases`: other names for the packet's constant.
+# version, -1 where the packet doesn't exist. `aliases`: other names for the packet's
+# constant, such as its names before a rename.
 
 [ACCEPT_TELEPORTATION]
 aliases = ["TELEPORT_CONFIRM"]
@@ -122,10 +122,7 @@ aliases = ["CHUNK_BATCH_ACK"]
 26_1 = 13
 
 [COMMAND_SUGGESTION]
-older_name = "COMMAND_SUGGESTIONS"
-26_2 = 15
-
-[COMMAND_SUGGESTIONS]
+aliases = ["COMMAND_SUGGESTIONS"]
 1_7_2 = 20
 1_9 = 1
 1_12 = 2
@@ -141,7 +138,6 @@ older_name = "COMMAND_SUGGESTIONS"
 1_21_2 = 13
 1_21_6 = 14
 26_1 = 15
-26_2 = -1
 
 [CONFIGURATION_ACKNOWLEDGED]
 1_20_2 = 11
@@ -617,8 +613,24 @@ aliases = ["ENTITY_ACTION"]
 26_1 = 45
 
 [PUNCH]
-aliases = ["SWING_ARM", "ANIMATION"]
-older_name = "SWING"
+aliases = ["SWING_ARM", "ANIMATION", "SWING"]
+1_7_2 = 10
+1_9 = 26
+1_12 = 29
+1_13 = 39
+1_14 = 42
+1_16 = 43
+1_16_2 = 44
+1_19 = 46
+1_19_1 = 47
+1_20_2 = 50
+1_20_3 = 51
+1_20_5 = 54
+1_21_2 = 56
+1_21_4 = 58
+1_21_5 = 59
+1_21_6 = 60
+26_1 = 63
 26_3 = 46
 
 [RECIPE_BOOK_CHANGE_SETTINGS]
@@ -869,26 +881,6 @@ older_name = "SWING"
 26_1 = 61
 26_3 = 62
 
-[SPECTATE_ENTITY]
-1_8 = 24
-1_9 = 27
-1_12 = 30
-1_13 = 40
-1_14 = 43
-1_16 = 44
-1_16_2 = 45
-1_19 = 47
-1_19_1 = 48
-1_20_2 = 51
-1_20_3 = 52
-1_20_5 = 55
-1_21_2 = 57
-1_21_4 = 59
-1_21_5 = 60
-1_21_6 = 61
-26_1 = 64
-26_2 = -1
-
 [SPECTATOR_ACTION]
 aliases = ["SPECTATE"]
 26_1 = 62
@@ -911,29 +903,25 @@ aliases = ["SPECTATE"]
 1_20_5 = 38
 1_21_2 = -1
 
-[SWING]
-1_7_2 = 10
-1_9 = 26
-1_12 = 29
-1_13 = 39
-1_14 = 42
-1_16 = 43
-1_16_2 = 44
-1_19 = 46
-1_19_1 = 47
-1_20_2 = 50
-1_20_3 = 51
-1_20_5 = 54
-1_21_2 = 56
-1_21_4 = 58
-1_21_5 = 59
-1_21_6 = 60
-26_1 = 63
-26_3 = -1
-
 [TELEPORT_TO_ENTITY]
-older_name = "SPECTATE_ENTITY"
-26_2 = 64
+aliases = ["SPECTATE_ENTITY"]
+1_8 = 24
+1_9 = 27
+1_12 = 30
+1_13 = 40
+1_14 = 43
+1_16 = 44
+1_16_2 = 45
+1_19 = 47
+1_19_1 = 48
+1_20_2 = 51
+1_20_3 = 52
+1_20_5 = 55
+1_21_2 = 57
+1_21_4 = 59
+1_21_5 = 60
+1_21_6 = 61
+26_1 = 64
 
 [TEST_INSTANCE_BLOCK_ACTION]
 1_21_5 = 61
