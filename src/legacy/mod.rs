@@ -14,7 +14,9 @@
 //!    to the version being left.
 //! 2. Every packet whose encoding changed now fails its fixture: add a branch for the old
 //!    version to its [`LegacyWrite`] impl.
-//! 3. Add the new `*_packets.json` to `assets/legacy_packets` and rerun `pumpkin-codegen`.
+//! 3. Build once with `PUMPKIN_PACKET_IDS_APPEND=<version folder>`: it adds the version and
+//!    core's packet ids to `assets/packet_ids`. Give every packet the new version renamed an
+//!    `older_name` there.
 //! 4. Add the version to `JavaMinecraftVersion`.
 
 pub mod ids;

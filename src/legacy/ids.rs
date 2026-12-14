@@ -5,8 +5,9 @@ use pumpkin_util::version::JavaMinecraftVersion;
 
 use pumpkin_protocol::ConnectionState;
 
-#[path = "generated_ids.rs"]
-mod generated;
+mod generated {
+    include!(concat!(env!("OUT_DIR"), "/packet_ids.rs"));
+}
 
 pub use generated::{PacketId, VERSIONS, clientbound, serverbound};
 

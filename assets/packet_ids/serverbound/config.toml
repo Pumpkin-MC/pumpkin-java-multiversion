@@ -1,0 +1,38 @@
+# Each packet lists the versions its id changed in; an id holds until the next listed
+# version, -1 where the packet doesn't exist. `older_name`: a renamed packet's row for
+# the versions before the rename. `aliases`: other names for the packet's constant.
+
+[ACCEPT_CODE_OF_CONDUCT]
+1_21_9 = 9
+
+[CLIENT_INFORMATION]
+1_20_2 = 0
+
+[COOKIE_RESPONSE]
+1_20_5 = 1
+
+[CUSTOM_CLICK_ACTION]
+1_21_6 = 8
+
+[CUSTOM_PAYLOAD]
+1_20_2 = 1
+1_20_5 = 2
+
+[FINISH_CONFIGURATION]
+1_20_2 = 2
+1_20_5 = 3
+
+[KEEP_ALIVE]
+1_20_2 = 3
+1_20_5 = 4
+
+[PONG]
+1_20_2 = 4
+1_20_5 = 5
+
+[RESOURCE_PACK]
+1_20_2 = 5
+1_20_5 = 6
+
+[SELECT_KNOWN_PACKS]
+1_20_5 = 7

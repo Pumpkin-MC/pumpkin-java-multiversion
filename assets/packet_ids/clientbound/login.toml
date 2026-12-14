@@ -1,0 +1,30 @@
+# Each packet lists the versions its id changed in; an id holds until the next listed
+# version, -1 where the packet doesn't exist. `older_name`: a renamed packet's row for
+# the versions before the rename. `aliases`: other names for the packet's constant.
+
+[COOKIE_REQUEST]
+1_20_2 = 5
+
+[CUSTOM_QUERY]
+aliases = ["LOGIN_PLUGIN_REQUEST"]
+1_7_2 = 4
+
+[GAME_PROFILE]
+1_7_2 = 2
+26_2 = -1
+
+[HELLO]
+aliases = ["ENCRYPTION_REQUEST"]
+1_7_2 = 1
+
+[LOGIN_COMPRESSION]
+aliases = ["SET_COMPRESSION"]
+1_7_2 = 3
+
+[LOGIN_DISCONNECT]
+1_7_2 = 0
+
+[LOGIN_FINISHED]
+aliases = ["LOGIN_SUCCESS"]
+older_name = "GAME_PROFILE"
+1_7_2 = 2

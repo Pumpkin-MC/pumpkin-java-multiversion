@@ -1,6 +1,8 @@
 //! Per-version synced registries from `assets/datapacks`, as network NBT, and the id remaps from
 //! the Via mappings.
 
+#[path = "build/packet_ids.rs"]
+mod packet_ids;
 #[path = "build/vanilla.rs"]
 mod vanilla;
 #[path = "build/via.rs"]
@@ -565,9 +567,18 @@ fn main() {
         Path::new(CORE_ASSETS).is_dir(),
         "{CORE_ASSETS} not found: check out Pumpkin next to this plugin"
     );
-    for path in ["tracked_data.json", "meta_data_type.json"] {
+    for path in ["tracked_data.json", "meta_data_type.json", "packets.json"] {
         println!("cargo:rerun-if-changed={CORE_ASSETS}/{path}");
     }
+    println!("cargo:rerun-if-changed=build/packet_ids.rs");
+    println!("cargo:rerun-if-changed={}", packet_ids::DIR);
+    println!("cargo:rerun-if-env-changed={}", packet_ids::APPEND_ENV);
+    let out_dir = std::env::var("OUT_DIR").unwrap();
+    fs::write(
+        Path::new(&out_dir).join("packet_ids.rs"),
+        packet_ids::generate(&format!("{CORE_ASSETS}/packets.json")),
+    )
+    .unwrap();
     if let Err(error) = vanilla::ensure_datapacks(SYNCED_REGISTRIES) {
         panic!(
             "Failed to extract the older versions' data from Mojang's server jars: {error}\n\
@@ -637,7 +648,6 @@ fn main() {
         byte_literal(&codec)
     );
 
-    let out_dir = std::env::var("OUT_DIR").unwrap();
     fs::write(Path::new(&out_dir).join("registry.rs"), out).unwrap();
     fs::write(
         Path::new(&out_dir).join("entity_data.rs"),
