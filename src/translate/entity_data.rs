@@ -40,15 +40,16 @@ eras! {
         V1_21_11 = V_1_21_11,
         V26_1 = V_26_1,
         V26_2 = V_26_2,
-        /// Core's own ids.
         V26_3 = V_26_3,
+        /// Core's own ids.
+        V26_4 = V_26_4,
     }
 }
 
 fn tables_for(version: JavaMinecraftVersion) -> Option<&'static EntityDataTables> {
     use EntityDataFormat as F;
     Some(match EntityDataFormat::of(version) {
-        F::Unsupported | F::V26_3 => return None,
+        F::Unsupported | F::V26_4 => return None,
         F::V1_21 => &ENTITY_DATA_1_21,
         F::V1_21_2 => &ENTITY_DATA_1_21_2,
         F::V1_21_4 => &ENTITY_DATA_1_21_4,
@@ -59,6 +60,7 @@ fn tables_for(version: JavaMinecraftVersion) -> Option<&'static EntityDataTables
         F::V1_21_11 => &ENTITY_DATA_1_21_11,
         F::V26_1 => &ENTITY_DATA_26_1,
         F::V26_2 => &ENTITY_DATA_26_2,
+        F::V26_3 => &ENTITY_DATA_26_3,
     })
 }
 

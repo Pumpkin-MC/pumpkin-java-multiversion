@@ -418,7 +418,7 @@ pub fn play_to_current(
         return Some(out);
     }
 
-    // PLAYER_ACTION (26.3 shifted statuses above 0 by one)
+    // PLAYER_ACTION: statuses as 26.4 orders them
     if new_id == play::PLAYER_ACTION.current() {
         let format = PlayerActionFormat::of(version);
         let status = if format >= PlayerActionFormat::V1_9 {
@@ -444,11 +444,14 @@ pub fn play_to_current(
         } else {
             VarInt(0)
         };
-        let new_status = if status.0 >= 1 {
-            VarInt(status.0 + 1)
-        } else {
-            status
-        };
+        // CHANGE_DESTROY_DIRECTION became status 1 in 26.3, CANCEL_USE_ITEM status 7 in 26.4
+        let mut new_status = status;
+        if version < JavaMinecraftVersion::V_26_3 && new_status.0 >= 1 {
+            new_status.0 += 1;
+        }
+        if new_status.0 >= 7 {
+            new_status.0 += 1;
+        }
         let mut out = Vec::new();
         let _ = out.write_var_int(&new_status);
         out.extend_from_slice(&pos_bytes);

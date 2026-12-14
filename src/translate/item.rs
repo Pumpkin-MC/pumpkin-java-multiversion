@@ -302,6 +302,7 @@ mod tests {
         let mut stack = ItemStack::new(1, &Item::BUNDLE);
         stack.set_data_component(BundleContentsImpl {
             items: vec![ItemStack::new(2, &Item::DIRT)],
+            selected_item: -1,
         });
         stack
     }

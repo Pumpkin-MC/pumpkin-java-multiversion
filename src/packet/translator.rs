@@ -1,6 +1,5 @@
 use pumpkin_data::packet::CURRENT_MC_VERSION;
 use pumpkin_plugin_api::events_wit::JavaConnectionState;
-use pumpkin_protocol::java::client::login::CEncryptionRequest;
 use pumpkin_util::version::JavaMinecraftVersion;
 
 use crate::legacy::ids;
@@ -8,8 +7,8 @@ use crate::remap;
 use crate::translate::{
     advancement, animation, attribute, block, chat, chunk, commands, entity, entity_data,
     explosion, game_event, inventory, light, login, movement, particle, player_info, player_spawn,
-    plugin_message, recipe, reencode_current, registry, resource_pack, serverbound, sound, tags,
-    team, time,
+    plugin_message, recipe, registry, resource_pack, serverbound, sound, tags,
+    team, time, transfer,
 };
 
 type PayloadTranslator = fn(&[u8], JavaMinecraftVersion) -> Option<Vec<u8>>;
@@ -73,7 +72,8 @@ pub const fn from_wasm_java_version(
         W::V12111 => JavaMinecraftVersion::V_1_21_11,
         W::V261 => JavaMinecraftVersion::V_26_1,
         W::V262 => JavaMinecraftVersion::V_26_2,
-        W::V263 => CURRENT_MC_VERSION,
+        W::V263 => JavaMinecraftVersion::V_26_3,
+        W::V264 => JavaMinecraftVersion::V_26_4,
         W::Unknown => JavaMinecraftVersion::Unknown,
     }
 }
@@ -137,6 +137,7 @@ pub const fn to_wasm_java_version(
         JavaMinecraftVersion::V_26_1 => W::V261,
         JavaMinecraftVersion::V_26_2 => W::V262,
         JavaMinecraftVersion::V_26_3 => W::V263,
+        JavaMinecraftVersion::V_26_4 => W::V264,
         JavaMinecraftVersion::Unknown => W::Unknown,
     }
 }
@@ -348,9 +349,9 @@ impl PacketTranslator {
     ) -> Option<Vec<u8>> {
         match state {
             JavaConnectionState::Login
-                if current_id == ids::clientbound::login::HELLO.current() =>
+                if current_id == ids::clientbound::login::KEY.current() =>
             {
-                reencode_current::<CEncryptionRequest>(raw_payload, version)
+                login::encryption_request_from_current(raw_payload, version)
             }
             JavaConnectionState::Login
                 if current_id == ids::clientbound::login::LOGIN_FINISHED.current() =>
@@ -376,6 +377,11 @@ impl PacketTranslator {
                 if current_id == ids::clientbound::config::CUSTOM_PAYLOAD.current() =>
             {
                 plugin_message::from_current(raw_payload, version)
+            }
+            JavaConnectionState::Config
+                if current_id == ids::clientbound::config::TRANSFER.current() =>
+            {
+                transfer::transfer_from_current(raw_payload, version)
             }
             _ => None,
         }
@@ -494,6 +500,7 @@ impl PacketTranslator {
             id if id == play::FORGET_LEVEL_CHUNK.current() => chat::forget_level_chunk_from_current,
             id if id == play::SET_PLAYER_TEAM.current() => team::set_player_team_from_current,
             id if id == play::CUSTOM_PAYLOAD.current() => plugin_message::play_from_current,
+            id if id == play::TRANSFER.current() => transfer::transfer_from_current,
             id if id == play::DISCONNECT.current()
                 || id == play::SET_ACTION_BAR_TEXT.current()
                 || id == play::SET_TITLE_TEXT.current()
@@ -609,6 +616,7 @@ mod tests {
         use ids::clientbound::play;
 
         let new = [
+            play::ADD_ENTITY_MOTION.current(),
             play::ADD_TRANSIENT_BLOCK.current(),
             play::GAME_RULE_VALUES.current(),
             play::LOW_DISK_SPACE_WARNING.current(),

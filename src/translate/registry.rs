@@ -40,8 +40,9 @@ eras! {
         V1_21_11 = V_1_21_11,
         V26_1 = V_26_1,
         V26_2 = V_26_2,
-        /// Core's own registries.
         V26_3 = V_26_3,
+        /// Core's own registries.
+        V26_4 = V_26_4,
     }
 }
 
@@ -70,7 +71,8 @@ fn synced_for(version: JavaMinecraftVersion) -> Option<Synced> {
         D::V1_21_11 => Synced::Registries(REGISTRIES_1_21_11),
         D::V26_1 => Synced::Registries(REGISTRIES_26_1),
         D::V26_2 => Synced::Registries(REGISTRIES_26_2),
-        D::V26_3 => return None,
+        D::V26_3 => Synced::Registries(REGISTRIES_26_3),
+        D::V26_4 => return None,
     })
 }
 
@@ -120,7 +122,7 @@ type Names = &'static [(&'static str, &'static [&'static str])];
 fn names_for(version: JavaMinecraftVersion) -> Option<Names> {
     use DatapackVersion as D;
     Some(match DatapackVersion::of(version) {
-        D::V1_7 | D::V26_3 => return None,
+        D::V1_7 | D::V26_4 => return None,
         D::V1_16 => NAMES_1_16,
         D::V1_16_2 => NAMES_1_16_2,
         D::V1_17 => NAMES_1_17,
@@ -138,13 +140,14 @@ fn names_for(version: JavaMinecraftVersion) -> Option<Names> {
         D::V1_21_11 => NAMES_1_21_11,
         D::V26_1 => NAMES_26_1,
         D::V26_2 => NAMES_26_2,
+        D::V26_3 => NAMES_26_3,
     })
 }
 
 /// 26.3's entries of `registry`, in core's id order.
 #[must_use]
 pub fn current_names(registry: &str) -> Option<&'static [&'static str]> {
-    NAMES_26_3
+    NAMES_26_4
         .iter()
         .find(|(id, _)| *id == registry)
         .map(|(_, names)| *names)
@@ -217,6 +220,7 @@ pub fn missing_tags(
         D::V1_21_11 => MISSING_TAGS_1_21_11,
         D::V26_1 => MISSING_TAGS_26_1,
         D::V26_2 => MISSING_TAGS_26_2,
+        D::V26_3 => MISSING_TAGS_26_3,
         _ => &[],
     }
 }

@@ -1009,7 +1009,7 @@ mod tests {
         // Stored enchantments hidden from the tooltip, hide tooltip
         assert_eq!(
             creative(&[2, 0, 33, 1, 0, 3, 0, 16]),
-            expected(&[2, 0, 45, 3, 1, 0, 3, 18, 3, 1, 1, 45])
+            expected(&[2, 0, 46, 3, 1, 0, 3, 18, 3, 1, 1, 46])
         );
         // Attribute modifiers are not converted yet
         assert_eq!(creative(&[1, 0, 13, 0, 1]), None);

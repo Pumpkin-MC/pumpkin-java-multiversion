@@ -7,19 +7,12 @@ pub mod tag;
 pub mod translate;
 
 use pumpkin_plugin_api::{
-    Context, Plugin, PluginMetadata, Server,
+    Context, EventRef, Plugin, PluginMetadata, Server,
     events::{
-        EventHandler, EventPriority,
-        packet::{
-            JavaConnectionPacketReceivedEvent, JavaConnectionPacketSentEvent, PacketReceivedEvent,
-            PacketSentEvent,
-        },
-        player::player_leave::PlayerLeaveEvent,
+        EventHandler, EventKind, EventPriority, JavaConnectionPacketReceivedEvent,
+        JavaConnectionPacketSentEvent, PacketReceivedEvent, PacketSentEvent, PlayerLeaveEvent,
     },
-    events_wit::{
-        JavaConnectionPacketReceivedEventData, JavaConnectionPacketSentEventData,
-        PacketReceivedEventData, PacketSentEventData, PlayerLeaveEventData, RawPacket,
-    },
+    events_wit::RawPacket,
     player::Player,
     register_plugin,
 };
@@ -54,7 +47,7 @@ impl Plugin for MultiVersionPlugin {
         }
     }
 
-    fn on_load(&self, context: Context) -> Result<(), String> {
+    async fn on_load(&self, context: Context) -> Result<(), String> {
         tracing::info!("Loading Pumpkin Java Multi-Version Plugin...");
 
         let versions: Vec<_> = crate::legacy::KNOWN_VERSIONS
@@ -65,23 +58,35 @@ impl Plugin for MultiVersionPlugin {
         context.register_java_versions(&versions);
 
         // Highest for incoming, Lowest for outgoing
-        context.register_event_handler(PacketReceivedHandler, EventPriority::Highest, true)?;
+        context.register_event_handler::<PacketReceivedEvent, _>(
+            PacketReceivedHandler,
+            EventPriority::Highest,
+            true,
+        );
 
-        context.register_event_handler(PacketSentHandler, EventPriority::Lowest, true)?;
+        context.register_event_handler::<PacketSentEvent, _>(
+            PacketSentHandler,
+            EventPriority::Lowest,
+            true,
+        );
 
         // Before play (status / login / config) there is no player, only the connection.
-        context.register_event_handler(
+        context.register_event_handler::<JavaConnectionPacketReceivedEvent, _>(
             JavaConnectionPacketReceivedHandler,
             EventPriority::Highest,
             true,
-        )?;
-        context.register_event_handler(
+        );
+        context.register_event_handler::<JavaConnectionPacketSentEvent, _>(
             JavaConnectionPacketSentHandler,
             EventPriority::Lowest,
             true,
-        )?;
+        );
 
-        context.register_event_handler(PlayerLeaveHandler, EventPriority::Lowest, false)?;
+        context.register_event_handler::<PlayerLeaveEvent, _>(
+            PlayerLeaveHandler,
+            EventPriority::Lowest,
+            false,
+        );
 
         tracing::info!(
             "Pumpkin Java Multi-Version Plugin enabled! Supporting {OLDEST_SUPPORTED}-{CURRENT_MC_VERSION}"
@@ -89,7 +94,7 @@ impl Plugin for MultiVersionPlugin {
         Ok(())
     }
 
-    fn on_unload(&self, _context: Context) -> Result<(), String> {
+    async fn on_unload(&self, _context: Context) -> Result<(), String> {
         tracing::info!("Unloading Pumpkin Java Multi-Version Plugin");
         Ok(())
     }
@@ -99,92 +104,110 @@ impl Plugin for MultiVersionPlugin {
 struct PacketReceivedHandler;
 
 impl EventHandler<PacketReceivedEvent> for PacketReceivedHandler {
-    fn handle(
-        &self,
-        _server: Server,
-        mut event: PacketReceivedEventData,
-    ) -> PacketReceivedEventData {
-        if let Some(java_player) = event.player.as_java() {
-            let version = from_wasm_java_version(java_player.get_version());
-            if version == CURRENT_MC_VERSION {
-                return event;
-            }
-            // An id with no current counterpart would reach the wrong handler
-            match PacketTranslator::translate_incoming_packet(
-                event.packet_id,
-                &event.raw_payload,
-                version,
-                || (event.player.get_yaw(), event.player.get_pitch()),
-            ) {
-                Some((new_id, new_payload)) => {
-                    event.packet_id = new_id;
-                    event.raw_payload = new_payload;
-                }
-                None => event.cancelled = true,
-            }
-        }
-        event
+    async fn handle(&self, _server: Server, event: EventRef<'_, PacketReceivedEvent>) {
+        translate_event(&event, translate_received);
     }
+}
+
+/// Rewrites a serverbound play packet of an older client; false when nothing changed.
+fn translate_received(event: &mut PacketReceivedEvent) -> bool {
+    if let Some(java_player) = event.player.as_java() {
+        let version = from_wasm_java_version(java_player.get_version());
+        if version == CURRENT_MC_VERSION {
+            return false;
+        }
+        // An id with no current counterpart would reach the wrong handler
+        match PacketTranslator::translate_incoming_packet(
+            event.packet_id,
+            &event.raw_payload,
+            version,
+            || (event.player.get_yaw(), event.player.get_pitch()),
+        ) {
+            Some((new_id, new_payload)) => {
+                event.packet_id = new_id;
+                event.raw_payload = new_payload;
+            }
+            None => event.cancelled = true,
+        }
+        return true;
+    }
+    false
 }
 
 /// Handles outgoing packets to clients and translates them to match the client's expected version.
 struct PacketSentHandler;
 
 impl EventHandler<PacketSentEvent> for PacketSentHandler {
-    fn handle(&self, _server: Server, mut event: PacketSentEventData) -> PacketSentEventData {
-        if let Some(java_player) = event.player.as_java() {
-            let version = from_wasm_java_version(java_player.get_version());
-            if version == CURRENT_MC_VERSION {
-                return event;
-            }
-            let is_join = event.packet_id == ids::clientbound::play::LOGIN.current();
-            if is_join {
-                entity_data::join_viewer(viewer(&event.player));
-            }
-            // Versions below 1.18 want light as its own packet; chunk::chunk_from_current only
-            // produces the chunk half, so keep the original payload to build it separately.
-            let chunk_payload = (event.packet_id
-                == ids::clientbound::play::LEVEL_CHUNK_WITH_LIGHT.current())
-            .then(|| event.raw_payload.clone());
-            // A current id means a different packet to the client, so drop what has none
-            match entity_data::for_viewer(viewer(&event.player), || {
-                PacketTranslator::translate_outgoing_packet(
-                    event.packet_id,
-                    &event.raw_payload,
-                    version,
-                )
-            }) {
-                Some((new_id, new_payload)) => {
-                    event.packet_id = new_id;
-                    event.raw_payload = new_payload;
-                }
-                None => event.cancelled = true,
-            }
-            if is_join
-                && !event.cancelled
-                && let Some(payload) = tags::join_tags(version)
-                && let Some(packet_id) = PacketTranslator::translate_clientbound_packet_id(
-                    ids::clientbound::play::UPDATE_TAGS.current(),
-                    version,
-                )
-            {
-                event.extra_packets.push(RawPacket { packet_id, payload });
-            }
-            if !event.cancelled
-                && let Some(original) = chunk_payload
-                && let Some(light_payload) = chunk::light_from_current(&original, version)
-                && let Some(packet_id) = PacketTranslator::translate_clientbound_packet_id(
-                    ids::clientbound::play::LIGHT_UPDATE.current(),
-                    version,
-                )
-            {
-                event.extra_packets.push(RawPacket {
-                    packet_id,
-                    payload: light_payload,
-                });
-            }
+    async fn handle(&self, _server: Server, event: EventRef<'_, PacketSentEvent>) {
+        translate_event(&event, translate_sent);
+    }
+}
+
+/// Rewrites a clientbound play packet for an older client; false when nothing changed.
+fn translate_sent(event: &mut PacketSentEvent) -> bool {
+    if let Some(java_player) = event.player.as_java() {
+        let version = from_wasm_java_version(java_player.get_version());
+        if version == CURRENT_MC_VERSION {
+            return false;
         }
-        event
+        let is_join = event.packet_id == ids::clientbound::play::LOGIN.current();
+        if is_join {
+            entity_data::join_viewer(viewer(&event.player));
+        }
+        // Versions below 1.18 want light as its own packet; chunk::chunk_from_current only
+        // produces the chunk half, so keep the original payload to build it separately.
+        let chunk_payload = (event.packet_id
+            == ids::clientbound::play::LEVEL_CHUNK_WITH_LIGHT.current())
+        .then(|| event.raw_payload.clone());
+        // A current id means a different packet to the client, so drop what has none
+        match entity_data::for_viewer(viewer(&event.player), || {
+            PacketTranslator::translate_outgoing_packet(
+                event.packet_id,
+                &event.raw_payload,
+                version,
+            )
+        }) {
+            Some((new_id, new_payload)) => {
+                event.packet_id = new_id;
+                event.raw_payload = new_payload;
+            }
+            None => event.cancelled = true,
+        }
+        if is_join
+            && !event.cancelled
+            && let Some(payload) = tags::join_tags(version)
+            && let Some(packet_id) = PacketTranslator::translate_clientbound_packet_id(
+                ids::clientbound::play::UPDATE_TAGS.current(),
+                version,
+            )
+        {
+            event.extra_packets.push(RawPacket { packet_id, payload });
+        }
+        if !event.cancelled
+            && let Some(original) = chunk_payload
+            && let Some(light_payload) = chunk::light_from_current(&original, version)
+            && let Some(packet_id) = PacketTranslator::translate_clientbound_packet_id(
+                ids::clientbound::play::LIGHT_UPDATE.current(),
+                version,
+            )
+        {
+            event.extra_packets.push(RawPacket {
+                packet_id,
+                payload: light_payload,
+            });
+        }
+        return true;
+    }
+    false
+}
+
+/// Reads the event once, translates it and writes it back only when it changed.
+fn translate_event<E: EventKind>(event: &EventRef<'_, E>, translate: fn(&mut E) -> bool) {
+    let Ok(mut data) = event.get() else {
+        return;
+    };
+    if translate(&mut data) && event.set(data).is_err() {
+        tracing::warn!("Translated packet could not be written back to the event");
     }
 }
 
@@ -198,9 +221,10 @@ fn viewer(player: &Player) -> u128 {
 struct PlayerLeaveHandler;
 
 impl EventHandler<PlayerLeaveEvent> for PlayerLeaveHandler {
-    fn handle(&self, _server: Server, event: PlayerLeaveEventData) -> PlayerLeaveEventData {
-        entity_data::forget_viewer(viewer(&event.player));
-        event
+    async fn handle(&self, _server: Server, event: EventRef<'_, PlayerLeaveEvent>) {
+        if let Ok(event) = event.get() {
+            entity_data::forget_viewer(viewer(&event.player));
+        }
     }
 }
 
@@ -208,58 +232,64 @@ impl EventHandler<PlayerLeaveEvent> for PlayerLeaveHandler {
 struct JavaConnectionPacketReceivedHandler;
 
 impl EventHandler<JavaConnectionPacketReceivedEvent> for JavaConnectionPacketReceivedHandler {
-    fn handle(
+    async fn handle(
         &self,
         _server: Server,
-        mut event: JavaConnectionPacketReceivedEventData,
-    ) -> JavaConnectionPacketReceivedEventData {
-        let version = from_wasm_java_version(event.version);
-        if version == CURRENT_MC_VERSION {
-            return event;
-        }
-        match PacketTranslator::translate_connection_incoming(
-            event.state,
-            event.packet_id,
-            &event.raw_payload,
-            version,
-        ) {
-            Some((new_id, new_payload)) => {
-                event.packet_id = new_id;
-                event.raw_payload = new_payload;
-            }
-            None => event.cancelled = true,
-        }
-        event
+        event: EventRef<'_, JavaConnectionPacketReceivedEvent>,
+    ) {
+        translate_event(&event, translate_connection_received);
     }
+}
+
+/// Rewrites a serverbound pre-play packet of an older client; false when nothing changed.
+fn translate_connection_received(event: &mut JavaConnectionPacketReceivedEvent) -> bool {
+    let version = from_wasm_java_version(event.version);
+    if version == CURRENT_MC_VERSION {
+        return false;
+    }
+    match PacketTranslator::translate_connection_incoming(
+        event.state,
+        event.packet_id,
+        &event.raw_payload,
+        version,
+    ) {
+        Some((new_id, new_payload)) => {
+            event.packet_id = new_id;
+            event.raw_payload = new_payload;
+        }
+        None => event.cancelled = true,
+    }
+    true
 }
 
 /// Translates outgoing pre-play 26.3 packets to the client's id and payload.
 struct JavaConnectionPacketSentHandler;
 
 impl EventHandler<JavaConnectionPacketSentEvent> for JavaConnectionPacketSentHandler {
-    fn handle(
-        &self,
-        _server: Server,
-        mut event: JavaConnectionPacketSentEventData,
-    ) -> JavaConnectionPacketSentEventData {
-        let version = from_wasm_java_version(event.version);
-        if version == CURRENT_MC_VERSION {
-            return event;
-        }
-        match PacketTranslator::translate_connection_outgoing(
-            event.state,
-            event.packet_id,
-            &event.raw_payload,
-            version,
-        ) {
-            Some((client_id, payload)) => {
-                event.packet_id = client_id;
-                event.raw_payload = payload;
-            }
-            None => event.cancelled = true,
-        }
-        event
+    async fn handle(&self, _server: Server, event: EventRef<'_, JavaConnectionPacketSentEvent>) {
+        translate_event(&event, translate_connection_sent);
     }
+}
+
+/// Rewrites a clientbound pre-play packet for an older client; false when nothing changed.
+fn translate_connection_sent(event: &mut JavaConnectionPacketSentEvent) -> bool {
+    let version = from_wasm_java_version(event.version);
+    if version == CURRENT_MC_VERSION {
+        return false;
+    }
+    match PacketTranslator::translate_connection_outgoing(
+        event.state,
+        event.packet_id,
+        &event.raw_payload,
+        version,
+    ) {
+        Some((client_id, payload)) => {
+            event.packet_id = client_id;
+            event.raw_payload = payload;
+        }
+        None => event.cancelled = true,
+    }
+    true
 }
 
 register_plugin!(MultiVersionPlugin);

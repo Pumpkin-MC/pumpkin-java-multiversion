@@ -1,5 +1,6 @@
 //! Explosions: EXPLODE.
 
+use pumpkin_data::particle::Particle;
 use pumpkin_protocol::{
     IdOr, SoundEvent, VarInt,
     java::client::play::CExplosion,
@@ -13,8 +14,10 @@ eras! {
     pub enum ExplosionFormat {
         /// Older layouts, written by core without particle options or block particles.
         Core = V_1_7_2,
-        /// Radius, block count and block particles; 26.3 only adds the play sound flag.
+        /// Radius, block count, knockback and block particles.
         V1_21_9 = V_1_21_9,
+        /// Adds the play sound flag.
+        V26_3 = V_26_3,
     }
 }
 
@@ -26,20 +29,33 @@ fn read_vec3(read: &mut &[u8]) -> Option<Vector3<f64>> {
     ))
 }
 
-/// EXPLODE: the client's particle and sound ids. Without the 26.3 play sound flag the sound
-/// becomes an empty one, as older clients always play it.
+/// EXPLODE: the client's particle and sound ids. Since 26.4 particle and sound are optional
+/// and the knockback is gone; older clients get the vanilla explosion particle and an empty
+/// sound in their place, as they always show and play them.
 pub fn explode_from_current(mut payload: &[u8], version: JavaMinecraftVersion) -> Option<Vec<u8>> {
     let center = read_vec3(&mut payload)?;
     let radius = payload.get_f32_be().ok()?;
     let block_count = payload.get_i32_be().ok()?;
-    let knockback = if payload.get_bool().ok()? {
-        Some(read_vec3(&mut payload)?)
-    } else {
-        None
-    };
+    let knockback = None;
     let mut particle = Vec::new();
-    write_particle(&mut payload, version, &mut particle)?;
-    let sound = read_sound(&mut payload, version)?;
+    if payload.get_bool().ok()? {
+        write_particle(&mut payload, version, &mut particle)?;
+    } else {
+        let mut explosion = Vec::new();
+        explosion
+            .write_var_int(&VarInt(i32::from(Particle::Explosion.to_id())))
+            .ok()?;
+        write_particle(&mut explosion.as_slice(), version, &mut particle)?;
+    }
+    let play_sound = payload.get_bool().ok()?;
+    let sound = if play_sound {
+        read_sound(&mut payload, version)?
+    } else {
+        IdOr::Value(SoundEvent {
+            sound_name: "intentionally_empty".into(),
+            range: None,
+        })
+    };
 
     let block_particle_count = payload.get_var_int().ok()?;
     let mut block_particles = Vec::new();
@@ -56,14 +72,6 @@ pub fn explode_from_current(mut payload: &[u8], version: JavaMinecraftVersion) -
             .write_var_int(&payload.get_var_int().ok()?)
             .ok()?; // weight
     }
-    let sound = if payload.get_bool().ok()? {
-        sound
-    } else {
-        IdOr::Value(SoundEvent {
-            sound_name: "intentionally_empty".into(),
-            range: None,
-        })
-    };
 
     if ExplosionFormat::of(version) == ExplosionFormat::Core {
         let particle_id = (&mut particle.as_slice()).get_var_int().ok()?;
@@ -100,6 +108,9 @@ pub fn explode_from_current(mut payload: &[u8], version: JavaMinecraftVersion) -
         })
         .ok()?;
     out.extend_from_slice(&block_particles);
+    if ExplosionFormat::of(version) == ExplosionFormat::V26_3 {
+        out.write_bool(play_sound).ok()?;
+    }
     Some(out)
 }
 
@@ -117,14 +128,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn explode_drops_the_play_sound_flag() {
+    fn explode_carries_no_knockback_or_play_sound_flag() {
         let version = JavaMinecraftVersion::V_1_21_11;
         let particle = Particle::ExplosionEmitter.to_id();
         let packet = |particle: u16, sound: u16| CExplosion {
             center: Vector3::new(1.0, 2.0, 3.0),
             radius: 4.0,
             block_count: 12,
-            knockback: Some(Vector3::new(0.5, 0.25, 0.0)),
+            // 26.4 sends knockback as entity motion instead
+            knockback: None,
             particle: VarInt(i32::from(particle)),
             sound: IdOr::Id(sound),
             block_particles_pool_size: VarInt(0),

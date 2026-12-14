@@ -161,7 +161,9 @@ const REMAPS: &[Remap] = &[
     Remap::new("painting_variant_id", "paintings", Ty::U32),
     Remap::new("particle_id", "particles", Ty::U16).zero_on_chain_miss(),
     Remap::new("slot_display_id", "slot_displays", Ty::U32),
-    Remap::new("sound_id", "sounds", Ty::U16).zero_on_chain_miss(),
+    Remap::new("sound_id", "sounds", Ty::U16)
+        .zero_on_chain_miss()
+        .reverse(),
 ];
 
 /// The mapping files of [`CHAIN`], in its order.
