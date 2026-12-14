@@ -256,7 +256,7 @@ impl PacketTranslator {
     /// Translates a painting variant ID from 26.3 to the client's version.
     #[must_use]
     pub fn translate_painting_variant(variant_id: u32, version: JavaMinecraftVersion) -> u32 {
-        remap::painting_variant_id_remap::remap_motive_id_for_version(variant_id, version)
+        remap::painting_variant_id_remap::remap_painting_variant_id_for_version(variant_id, version)
     }
 
     /// Translates an incoming packet (from an older client to 26.3).

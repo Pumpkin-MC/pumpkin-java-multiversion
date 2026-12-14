@@ -10,9 +10,8 @@ use crate::legacy::removed::{
     spawn_living_entity::CSpawnLivingEntity, spawn_painting::CSpawnPainting,
 };
 use crate::remap::{
-    block_state_remap::remap_block_state_for_version,
-    entity_id_remap::{remap_entity_id_for_version, remap_object_type_for_version},
-    painting_variant_id_remap::remap_motive_id_for_version,
+    block_state_remap::remap_block_state_for_version, entity_id_remap::remap_entity_id_for_version,
+    painting_variant_id_remap::remap_painting_variant_id_for_version,
 };
 use crate::translate::entity_data;
 
@@ -129,7 +128,9 @@ pub fn add_entity_from_current(
             spawn_entity.entity_id,
             spawn_entity.entity_uuid,
             String::new(),
-            VarInt(remap_motive_id_for_version(spawn_entity.data.0 as u32, version) as i32),
+            VarInt(
+                remap_painting_variant_id_for_version(spawn_entity.data.0 as u32, version) as i32,
+            ),
             BlockPos::new(
                 spawn_entity.position.x.floor() as i32,
                 spawn_entity.position.y.floor() as i32,
@@ -169,10 +170,7 @@ pub fn add_entity_from_current(
     }
 
     let remapped_type = if format == SpawnFormat::V1_7 {
-        VarInt(i32::from(remap_object_type_for_version(
-            entity_type_id,
-            version,
-        )))
+        VarInt(i32::from(object_type(entity_type_id)))
     } else {
         VarInt(i32::from(remap_entity_id_for_version(
             entity_type_id,
@@ -195,6 +193,41 @@ pub fn add_entity_from_current(
     let mut buf = Vec::new();
     modified_spawn.write_legacy(&mut buf, &version).ok()?;
     Some((ids::clientbound::play::ADD_ENTITY.to_id(version), buf))
+}
+
+/// Object type id of the pre-1.14 spawn packet, from the current entity type id.
+fn object_type(entity_id: u16) -> u8 {
+    match entity_id {
+        10..=17 => 1,
+        74 => 2,
+        3 => 3,
+        82 | 24 | 25 | 26 | 27 | 28 | 29 => 10,
+        140 => 50,
+        44 => 51,
+        4 => 60,
+        122 => 61,
+        42 => 62,
+        54 => 63,
+        121 => 64,
+        46 => 65,
+        153 => 66,
+        117 => 67,
+        78 => 68,
+        52 => 70,
+        75 | 58 => 71,
+        50 => 72,
+        104 => 73,
+        49 => 75,
+        55 => 76,
+        77 => 77,
+        2 => 78,
+        48 => 79,
+        56 => 90,
+        124 => 91,
+        40 => 93,
+        143 => 94,
+        _ => entity_id as u8,
+    }
 }
 
 /// Mob type ids of the separate living spawn packet.
