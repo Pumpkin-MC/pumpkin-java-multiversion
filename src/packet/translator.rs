@@ -7,8 +7,8 @@ use crate::remap;
 use crate::translate::{
     advancement, animation, attribute, block, chat, chunk, commands, entity, entity_data,
     explosion, game_event, inventory, light, login, movement, particle, player_info, player_spawn,
-    plugin_message, recipe, registry, resource_pack, serverbound, sound, tags,
-    team, time, transfer,
+    plugin_message, recipe, registry, resource_pack, serverbound, sound, tags, team, time,
+    transfer,
 };
 
 type PayloadTranslator = fn(&[u8], JavaMinecraftVersion) -> Option<Vec<u8>>;
@@ -199,69 +199,69 @@ impl PacketTranslator {
         clientbound_id(JavaConnectionState::Play, current_id, version)
     }
 
-    /// Translates a sound ID from 26.3 to the client's version.
+    /// Translates a sound ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_sound_id(sound_id: u16, version: JavaMinecraftVersion) -> u16 {
         remap::sound_id_remap::remap_sound_id_for_version(sound_id, version)
     }
 
-    /// Translates a block state ID from 26.3 to the client's version.
+    /// Translates a block state ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_block_state(state_id: u16, version: JavaMinecraftVersion) -> u16 {
         remap::block_state_remap::remap_block_state_for_version(state_id, version)
     }
 
-    /// Translates an item ID from 26.3 to the client's version.
+    /// Translates an item ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_item_id(item_id: u16, version: JavaMinecraftVersion) -> u16 {
         remap::item_id_remap::remap_item_id_for_version(item_id, version)
     }
 
-    /// Translates an incoming item ID from the client's version to 26.3.
+    /// Translates an incoming item ID from the client's version to 26.4.
     #[must_use]
     pub fn translate_item_id_to_server(item_id: u16, version: JavaMinecraftVersion) -> u16 {
         remap::item_id_remap::remap_item_id_from_version(item_id, version)
     }
 
-    /// Translates an entity type ID from 26.3 to the client's version.
+    /// Translates an entity type ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_entity_id(entity_id: u16, version: JavaMinecraftVersion) -> u16 {
         remap::entity_id_remap::remap_entity_id_for_version(entity_id, version)
     }
 
-    /// Translates a particle ID from 26.3 to the client's version.
+    /// Translates a particle ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_particle_id(particle_id: u16, version: JavaMinecraftVersion) -> u16 {
         remap::particle_id_remap::remap_particle_id_for_version(particle_id, version)
     }
 
-    /// Translates a menu ID from 26.3 to the client's version.
+    /// Translates a menu ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_menu_id(menu_id: u8, version: JavaMinecraftVersion) -> u8 {
         remap::menu_id_remap::remap_menu_id_for_version(menu_id, version)
     }
 
-    /// Translates an attribute ID from 26.3 to the client's version.
+    /// Translates an attribute ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_attribute_id(attr_id: u8, version: JavaMinecraftVersion) -> u8 {
         remap::attribute_id_remap::remap_attribute_id_for_version(u32::from(attr_id), version) as u8
     }
 
-    /// Translates a custom stat ID from 26.3 to the client's version.
+    /// Translates a custom stat ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_custom_stat_id(stat_id: u16, version: JavaMinecraftVersion) -> u16 {
         remap::custom_stat_id_remap::remap_custom_stat_id_for_version(u32::from(stat_id), version)
             as u16
     }
 
-    /// Translates a painting variant ID from 26.3 to the client's version.
+    /// Translates a painting variant ID from 26.4 to the client's version.
     #[must_use]
     pub fn translate_painting_variant(variant_id: u32, version: JavaMinecraftVersion) -> u32 {
         remap::painting_variant_id_remap::remap_painting_variant_id_for_version(variant_id, version)
     }
 
-    /// Translates an incoming packet (from an older client to 26.3).
-    /// Returns the normalized 26.3 packet ID and potentially translated payload.
+    /// Translates an incoming packet (from an older client to 26.4).
+    /// Returns the normalized 26.4 packet ID and potentially translated payload.
     /// `rotation` is the player's yaw and pitch, only read for packets that lack them.
     #[must_use]
     pub fn translate_incoming_packet(
@@ -302,7 +302,7 @@ impl PacketTranslator {
         Some((new_id, translated_payload))
     }
 
-    /// Translates an incoming pre-play packet (status / login / config) to 26.3. Ids are only
+    /// Translates an incoming pre-play packet (status / login / config) to 26.4. Ids are only
     /// unique within a state, so the lookup is limited to `state`'s table.
     #[must_use]
     pub fn translate_connection_incoming(
@@ -348,9 +348,7 @@ impl PacketTranslator {
         version: JavaMinecraftVersion,
     ) -> Option<Vec<u8>> {
         match state {
-            JavaConnectionState::Login
-                if current_id == ids::clientbound::login::KEY.current() =>
-            {
+            JavaConnectionState::Login if current_id == ids::clientbound::login::KEY.current() => {
                 login::encryption_request_from_current(raw_payload, version)
             }
             JavaConnectionState::Login
@@ -387,7 +385,7 @@ impl PacketTranslator {
         }
     }
 
-    /// Maps an outgoing pre-play 26.3 packet id to the client's id for `state`.
+    /// Maps an outgoing pre-play 26.4 packet id to the client's id for `state`.
     /// `None` when the packet does not exist for the client and must be dropped.
     #[must_use]
     pub fn translate_connection_outgoing_id(
@@ -401,7 +399,7 @@ impl PacketTranslator {
         clientbound_id(state, current_id, version)
     }
 
-    /// Translates an outgoing pre-play 26.3 packet to the client's id and payload.
+    /// Translates an outgoing pre-play 26.4 packet to the client's id and payload.
     /// `None` when the packet does not exist for the client and must be dropped.
     #[must_use]
     pub fn translate_connection_outgoing(
@@ -430,7 +428,7 @@ impl PacketTranslator {
         Some((client_id, payload))
     }
 
-    /// Translates an outgoing packet (from 26.3 server to an older client): packet id,
+    /// Translates an outgoing packet (from 26.4 server to an older client): packet id,
     /// plus the payload for packets whose encoding changed.
     #[must_use]
     pub fn translate_outgoing_packet(
@@ -446,7 +444,7 @@ impl PacketTranslator {
         }
 
         let client_id = Self::translate_clientbound_packet_id(packet_id, version)?;
-        // A 26.3 payload the client cannot read is dropped, not sent
+        // A 26.4 payload the client cannot read is dropped, not sent
         let payload = match Self::play_outgoing_payload(packet_id) {
             Some(translate) => translate(raw_payload, version)?,
             None => raw_payload.to_vec(),

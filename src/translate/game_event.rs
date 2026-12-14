@@ -7,7 +7,7 @@ eras! {
     pub enum GameEventSet {
         /// No `START_WAITING_CHUNKS`.
         V1_7 = V_1_7_2,
-        /// Same as 26.3.
+        /// Same as 26.4.
         V1_20_3 = V_1_20_3,
     }
 }

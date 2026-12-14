@@ -15,11 +15,11 @@ eras! {
     pub enum KeyFormat {
         /// i16 length prefixes.
         V1_7 = V_1_7_2,
-        /// Var int length prefixes; same as 26.3.
+        /// Var int length prefixes; same as 26.4.
         V1_8 = V_1_8,
         /// Verify token may be replaced by a salted signature.
         V1_19 = V_1_19,
-        /// Same as 26.3.
+        /// Same as 26.4.
         V1_19_3 = V_1_19_3,
     }
 }
@@ -28,7 +28,7 @@ eras! {
     pub enum HelloFormat {
         /// Name only.
         V1_7 = V_1_7_2,
-        /// Name and UUID; same as 26.3.
+        /// Name and UUID; same as 26.4.
         V1_20_2 = V_1_20_2,
     }
 }

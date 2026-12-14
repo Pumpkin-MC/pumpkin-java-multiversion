@@ -18,9 +18,9 @@ use crate::translate::{
 };
 
 pub struct EntityDataTables {
-    /// Client serializer id by 26.3 serializer id, -1 where the client lacks it.
+    /// Client serializer id by 26.4 serializer id, -1 where the client lacks it.
     pub serializers: &'static [i8],
-    /// 26.3 entity name and the client field id by 26.3 field id, 255 where the client lacks it.
+    /// 26.4 entity name and the client field id by 26.4 field id, 255 where the client lacks it.
     pub fields: &'static [(&'static str, &'static [u8])],
 }
 
@@ -64,7 +64,7 @@ fn tables_for(version: JavaMinecraftVersion) -> Option<&'static EntityDataTables
     })
 }
 
-/// 26.3 entity type of each entity sent to an older client, by client and entity id.
+/// 26.4 entity type of each entity sent to an older client, by client and entity id.
 /// Pumpkin never reuses ids.
 static ENTITY_TYPES: LazyLock<Mutex<HashMap<u128, HashMap<i32, u16>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -168,7 +168,7 @@ fn copy_nbt(read: &mut &[u8], out: &mut Vec<u8>) -> Option<()> {
     Some(())
 }
 
-/// Synced registry holding the values of a 26.3 variant serializer.
+/// Synced registry holding the values of a 26.4 variant serializer.
 fn variant_registry(serializer: i32) -> Option<&'static str> {
     use MetaDataType as M;
     Some(match serializer {
@@ -192,7 +192,7 @@ fn remap_registry_id(registry: &str, id: i32, version: JavaMinecraftVersion) -> 
     id_remap(registry, version, "").map_or(id, |remap| remap.get(id as u32) as i32)
 }
 
-/// Reads one 26.3 value and writes it for `version`. `None` for values that are not
+/// Reads one 26.4 value and writes it for `version`. `None` for values that are not
 /// translated yet, which ends the entry list.
 fn write_value(
     serializer: i32,

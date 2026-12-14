@@ -83,9 +83,9 @@ pub const fn particle_name_for_v1_7(particle: pumpkin_data::particle::Particle) 
         DrippingDripstoneLava, DrippingDripstoneWater, DrippingLava, DrippingWater, Dust,
         DustColorTransition, DustPillar, DustPlume, Effect, Enchant, EnchantedHit, EntityEffect,
         Explosion, ExplosionEmitter, FallingDust, Firework, Fishing, Flame, HappyVillager, Heart,
-        InstantEffect, Item, ItemSlime, LargeSmoke, Lava, Mycelium, Note, Poof,
-        Portal, Rain, ReversePortal, SmallFlame, Snowflake, SoulFireFlame, Splash, SweepAttack,
-        TotemOfUndying, Underwater, Witch,
+        InstantEffect, Item, ItemSlime, LargeSmoke, Lava, Mycelium, Note, Poof, Portal, Rain,
+        ReversePortal, SmallFlame, Snowflake, SoulFireFlame, Splash, SweepAttack, TotemOfUndying,
+        Underwater, Witch,
     };
     match particle {
         ExplosionEmitter => "hugeexplosion",

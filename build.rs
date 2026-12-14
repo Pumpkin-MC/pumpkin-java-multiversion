@@ -115,7 +115,7 @@ const ENTITY_DATA_VERSIONS: &[(&str, bool)] = &[
     ("1_21", false),
 ];
 
-/// Older serializer names with the same wire format, as 26.3 calls them.
+/// Older serializer names with the same wire format, as 26.4 calls them.
 const SERIALIZER_RENAMES: &[(&str, &str)] = &[
     ("integer", "int"),
     ("text_component", "component"),
@@ -225,7 +225,7 @@ fn step_fields(
     kept.iter().zip(older).map(|(n, o)| (n.id, o.id)).collect()
 }
 
-/// Per client version: serializer ids and field ids by 26.3's, 255 / -1 where the client lacks them.
+/// Per client version: serializer ids and field ids by 26.4's, 255 / -1 where the client lacks them.
 fn entity_data_tables() -> String {
     let current = load_tracked(CURRENT);
     let current_serializers = load_serializers(CURRENT);
@@ -234,7 +234,7 @@ fn entity_data_tables() -> String {
 
     let mut entities: Vec<_> = current.keys().cloned().collect();
     entities.sort();
-    // 26.3 field id to the id in the version processed last
+    // 26.4 field id to the id in the version processed last
     let mut state: HashMap<&str, Vec<Option<u8>>> = entities
         .iter()
         .map(|e| {
@@ -528,7 +528,7 @@ fn resolve_tag(
     }
 }
 
-/// Per version, the tags 26.3 no longer has, with resolved entry names.
+/// Per version, the tags 26.4 no longer has, with resolved entry names.
 fn missing_tag_tables() -> String {
     let current = load_tags(CURRENT);
     assert!(!current.is_empty(), "datapack folder {CURRENT} has no tags");

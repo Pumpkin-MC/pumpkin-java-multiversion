@@ -12,7 +12,7 @@ use crate::remap::sound_id_remap::remap_sound_id_for_version;
 
 eras! {
     pub enum SoundFormat {
-        /// Sounds by name, which core looks up with the 26.3 id.
+        /// Sounds by name, which core looks up with the 26.4 id.
         V1_7 = V_1_7_2,
         /// Sounds by registry id.
         V1_9 = V_1_9,
@@ -23,14 +23,14 @@ eras! {
     pub enum SoundSourceFormat {
         /// No `ui` source.
         V1_7 = V_1_7_2,
-        /// `ui` source added; same as 26.3.
+        /// `ui` source added; same as 26.4.
         V1_21_6 = V_1_21_6,
     }
 }
 
 const UI_SOURCE: i32 = 10;
 
-/// A 26.3 sound holder with the client's sound id.
+/// A 26.4 sound holder with the client's sound id.
 pub fn read_sound(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<IdOr<SoundEvent>> {
     let sound = IdOr::read(read, |read| {
         Ok(SoundEvent {

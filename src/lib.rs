@@ -26,8 +26,8 @@ use pumpkin_util::version::JavaMinecraftVersion;
 /// Oldest client with chunks, player info and entity data translated.
 const OLDEST_SUPPORTED: JavaMinecraftVersion = JavaMinecraftVersion::V_1_7_2;
 
-/// The multi-version plugin allowing Minecraft Java clients across versions (1.7.2 - 26.2)
-/// to connect to a Pumpkin 26.3 server.
+/// The multi-version plugin allowing Minecraft Java clients across versions (1.7.2 - 26.3)
+/// to connect to a Pumpkin 26.4 server.
 pub struct MultiVersionPlugin;
 
 impl Plugin for MultiVersionPlugin {
@@ -228,7 +228,7 @@ impl EventHandler<PlayerLeaveEvent> for PlayerLeaveHandler {
     }
 }
 
-/// Translates incoming pre-play packets from older clients to 26.3.
+/// Translates incoming pre-play packets from older clients to 26.4.
 struct JavaConnectionPacketReceivedHandler;
 
 impl EventHandler<JavaConnectionPacketReceivedEvent> for JavaConnectionPacketReceivedHandler {
@@ -262,7 +262,7 @@ fn translate_connection_received(event: &mut JavaConnectionPacketReceivedEvent) 
     true
 }
 
-/// Translates outgoing pre-play 26.3 packets to the client's id and payload.
+/// Translates outgoing pre-play 26.4 packets to the client's id and payload.
 struct JavaConnectionPacketSentHandler;
 
 impl EventHandler<JavaConnectionPacketSentEvent> for JavaConnectionPacketSentHandler {
