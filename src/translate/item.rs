@@ -16,6 +16,7 @@ use crate::remap::{
     data_component_type_id_remap::remap_data_component_type_id_for_version,
     item_id_remap::remap_item_id_for_version,
 };
+use crate::translate::component;
 
 /// Client component id, `None` when the component does not exist for the client.
 fn component_id_for_version(id: u8, version: JavaMinecraftVersion) -> Option<i32> {
@@ -49,12 +50,12 @@ eras! {
     pub enum CustomModelDataFormat {
         /// One var int.
         V1_20_5 = V_1_20_5,
-        /// Float, flag, string and color lists; same as 26.3.
+        /// Float, flag, string and color lists; same as 26.4.
         V1_21_4 = V_1_21_4,
     }
 }
 
-/// A 26.3 item stack in the client's `ItemStack` layout, with the client's item and component ids.
+/// A 26.4 item stack in the client's `ItemStack` layout, with the client's item and component ids.
 pub fn write_item_for_version(
     stack: &ItemStack,
     version: JavaMinecraftVersion,
@@ -103,7 +104,7 @@ fn write_patched(
     write_patch(stack, version, write)
 }
 
-/// A non-empty 26.3 item stack as an `ItemStackTemplate` (26.1+): id, count, component patch.
+/// A non-empty 26.4 item stack as an `ItemStackTemplate` (26.1+): id, count, component patch.
 pub fn write_template_for_version(
     stack: &ItemStack,
     version: JavaMinecraftVersion,
@@ -152,7 +153,8 @@ fn write_patch(
 }
 
 /// A component payload in the client's format, `false` when the client cannot hold it.
-// TODO: only custom model data and nested items are converted, the rest keep the 26.3 format.
+// TODO: only custom model data, nested items and the components in `component` are converted,
+// the rest keep the 26.4 format.
 fn write_component(
     id: DataComponent,
     data: &dyn DataComponentImpl,
@@ -205,6 +207,11 @@ fn write_component(
     } else if nested == NestedItemFormat::V1_20_5 && id == DataComponent::UseRemainder {
         // Core keeps no remainder stack
         return Ok(false);
+    } else if component::differs(id, version) {
+        let mut current = Vec::new();
+        serialize(id, data, &mut current)?;
+        component::from_current(id, &current, version, write)
+            .ok_or_else(|| WritingError::Message(format!("unreadable {id:?} payload")))?;
     } else {
         serialize(id, data, write)?;
     }
@@ -302,6 +309,7 @@ mod tests {
         let mut stack = ItemStack::new(1, &Item::BUNDLE);
         stack.set_data_component(BundleContentsImpl {
             items: vec![ItemStack::new(2, &Item::DIRT)],
+            selected_item: -1,
         });
         stack
     }

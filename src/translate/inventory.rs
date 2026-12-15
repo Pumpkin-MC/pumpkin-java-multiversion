@@ -20,6 +20,7 @@ use crate::remap::{
     item_id_remap::remap_item_id_from_version,
 };
 use crate::translate::{
+    component,
     item::{CustomModelDataFormat, ItemFormat, NestedItemFormat, write_item_for_version},
     nbt::skip_client_nbt,
 };
@@ -50,7 +51,7 @@ eras! {
     pub enum ClientItemFormat {
         /// Items in the client's `ItemStack` layout, see [`ItemFormat`].
         Legacy = V_1_7_2,
-        /// Length-prefixed components in creative slots, hashed stacks in clicks; same as 26.3.
+        /// Length-prefixed components in creative slots, hashed stacks in clicks; same as 26.4.
         V1_21_5 = V_1_21_5,
     }
 }
@@ -61,7 +62,7 @@ eras! {
         V1_20_5 = V_1_20_5,
         /// Their ids shifted by the components added in 1.21.2.
         V1_21_2 = V_1_21_2,
-        /// Tooltip display component; same as 26.3.
+        /// Tooltip display component; same as 26.4.
         V1_21_5 = V_1_21_5,
     }
 }
@@ -70,7 +71,7 @@ eras! {
     enum PotionContentsFormat {
         /// No custom name.
         V1_20_5 = V_1_20_5,
-        /// Same as 26.3.
+        /// Same as 26.4.
         V1_21_2 = V_1_21_2,
     }
 }
@@ -79,7 +80,7 @@ eras! {
     enum TypedDataFormat {
         /// Entity and block entity data carry their type as the NBT `id`.
         V1_20_5 = V_1_20_5,
-        /// Type id before the NBT; same as 26.3.
+        /// Type id before the NBT; same as 26.4.
         V1_21_9 = V_1_21_9,
     }
 }
@@ -97,7 +98,7 @@ eras! {
     }
 }
 
-/// A stack from a client below 1.21.5, with the 26.3 item id.
+/// A stack from a client below 1.21.5, with the 26.4 item id.
 enum ClientItem {
     Empty,
     Stack { id: u16, count: i32 },
@@ -147,7 +148,7 @@ fn read_legacy_item(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<C
     })
 }
 
-/// A legacy stack as 26.3's untrusted stack, without components.
+/// A legacy stack as 26.4's untrusted stack, without components.
 fn write_untrusted(item: &ClientItem, out: &mut Vec<u8>) -> Option<()> {
     match *item {
         ClientItem::Empty => out.write_var_int(&VarInt(0)).ok(),
@@ -160,7 +161,7 @@ fn write_untrusted(item: &ClientItem, out: &mut Vec<u8>) -> Option<()> {
     }
 }
 
-/// A legacy stack as 26.3's hashed stack, without components.
+/// A legacy stack as 26.4's hashed stack, without components.
 fn write_hashed(item: &ClientItem, out: &mut Vec<u8>) -> Option<()> {
     match *item {
         ClientItem::Empty => out.write_bool(false).ok(),
@@ -378,7 +379,7 @@ pub fn set_equipment_from_current(
     Some(out)
 }
 
-/// 26.3 component id of a client one, `None` when 26.3 has no such component.
+/// 26.4 component id of a client one, `None` when 26.4 has no such component.
 fn component_id_to_current(
     read: &mut &[u8],
     version: JavaMinecraftVersion,
@@ -398,14 +399,14 @@ fn write_item_id_to_current(
     out.write_var_int(&VarInt(i32::from(id))).ok()
 }
 
-/// A client component, as 26.3 knows it.
+/// A client component, as 26.4 knows it.
 enum ClientComponent {
     Current(DataComponent),
     /// Part of the tooltip display since 1.21.5.
     HideTooltip,
     /// Part of the tooltip display since 1.21.5.
     HideAdditionalTooltip,
-    /// 26.3 has no such component.
+    /// 26.4 has no such component.
     Unknown,
 }
 
@@ -513,6 +514,7 @@ fn patch_to_current(
     }
     if tooltip.hide || !tooltip.hidden.is_empty() {
         let mut payload = Vec::new();
+        payload.write_bool(true).ok()?; // split lines, as before 26.4
         payload.write_bool(tooltip.hide).ok()?;
         payload
             .write_var_int(&VarInt(tooltip.hidden.len() as i32))
@@ -544,7 +546,7 @@ fn patch_to_current(
     Some(())
 }
 
-/// An optional stack with length-prefixed components (unprefixed before 1.21.5), as 26.3's ids
+/// An optional stack with length-prefixed components (unprefixed before 1.21.5), as 26.4's ids
 /// and payloads.
 fn untrusted_item_to_current(
     read: &mut &[u8],
@@ -560,7 +562,7 @@ fn untrusted_item_to_current(
     patch_to_current(read, version, true, out)
 }
 
-/// Copies a payload already in the 26.3 format, measured by the core's decoder.
+/// Copies a payload already in the 26.4 format, measured by the core's decoder.
 fn copy_payload(id: DataComponent, read: &mut &[u8], out: &mut Vec<u8>) -> Option<()> {
     let start = *read;
     deserialize(id, read).ok()?;
@@ -581,7 +583,7 @@ fn skip_effect_details(read: &mut &[u8]) -> Option<()> {
     Some(())
 }
 
-/// A client component payload in the 26.3 format. Components holding items get them rewritten.
+/// A client component payload in the 26.4 format. Components holding items get them rewritten.
 // TODO: components whose format changed since the client's version and are not converted here
 // fail to read and drop the stack.
 fn component_payload_to_current(
@@ -639,7 +641,7 @@ fn component_payload_to_current(
                 tooltip.hide_component(id);
             }
         }
-        // Not converted yet; reading them as 26.3's would misread the rest of the stack
+        // Not converted yet; reading them as 26.4's would misread the rest of the stack
         DataComponent::CanPlaceOn
         | DataComponent::CanBreak
         | DataComponent::AttributeModifiers
@@ -649,7 +651,6 @@ fn component_payload_to_current(
         | DataComponent::Instrument
         | DataComponent::Profile
         | DataComponent::Bees
-        | DataComponent::Equippable
             if show_flags =>
         {
             return None;
@@ -706,12 +707,13 @@ fn component_payload_to_current(
             )
             .ok()?;
         }
+        _ if component::differs(id, version) => component::to_current(id, read, version, out)?,
         _ => copy_payload(id, read, out)?,
     }
     Some(())
 }
 
-/// A stack inside a component as 26.3's `ItemStackTemplate`, its components without length.
+/// A stack inside a component as 26.4's `ItemStackTemplate`, its components without length.
 fn nested_item_to_current(
     read: &mut &[u8],
     version: JavaMinecraftVersion,
@@ -731,7 +733,7 @@ fn nested_item_to_current(
     patch_to_current(read, version, false, out)
 }
 
-/// An optional hashed stack, as 26.3's ids.
+/// An optional hashed stack, as 26.4's ids.
 fn hashed_item_to_current(
     read: &mut &[u8],
     version: JavaMinecraftVersion,
@@ -955,7 +957,7 @@ mod tests {
         assert_eq!(creative_slot_to_current(&client, V1_21_11), Some(expected));
     }
 
-    /// 26.3 untrusted stack: count, id, no components.
+    /// 26.4 untrusted stack: count, id, no components.
     fn current_untrusted(count: u8, id: u16) -> Vec<u8> {
         let mut out = Vec::new();
         out.write_var_int(&VarInt(i32::from(count))).unwrap();
@@ -1009,7 +1011,7 @@ mod tests {
         // Stored enchantments hidden from the tooltip, hide tooltip
         assert_eq!(
             creative(&[2, 0, 33, 1, 0, 3, 0, 16]),
-            expected(&[2, 0, 45, 3, 1, 0, 3, 18, 3, 1, 1, 45])
+            expected(&[2, 0, 46, 3, 1, 0, 3, 18, 4, 1, 1, 1, 46])
         );
         // Attribute modifiers are not converted yet
         assert_eq!(creative(&[1, 0, 13, 0, 1]), None);

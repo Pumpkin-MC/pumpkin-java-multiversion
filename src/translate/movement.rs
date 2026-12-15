@@ -27,7 +27,7 @@ pub fn rot_from_current(payload: &[u8], version: JavaMinecraftVersion) -> Option
 }
 
 /// ENTITY_POSITION_SYNC, as `(client packet id, payload)`: since 26.3 a path replaces the
-/// delta; TELEPORT_ENTITY before 1.21.2. `None` for non-linear paths.
+/// delta, 26.4 adds the head yaw; TELEPORT_ENTITY before 1.21.2. `None` for non-linear paths.
 // TODO: the velocity older clients expect is sent as zero.
 pub fn position_sync_from_current(
     mut payload: &[u8],
@@ -44,6 +44,7 @@ pub fn position_sync_from_current(
     );
     let yaw = payload.get_f32_be().ok()?;
     let pitch = payload.get_f32_be().ok()?;
+    let head_yaw = payload.get_f32_be().ok()?;
     let on_ground = payload.get_bool().ok()?;
     let packet = CEntityPositionSync::new(
         entity_id,
@@ -51,6 +52,7 @@ pub fn position_sync_from_current(
         Vector3::new(0.0, 0.0, 0.0),
         yaw,
         pitch,
+        head_yaw,
         on_ground,
     );
     Some((
@@ -85,7 +87,7 @@ pub fn teleport_entity_from_current(
         return None;
     }
     let on_ground = payload.get_bool().ok()?;
-    let packet = CEntityPositionSync::new(entity_id, position, delta, yaw, pitch, on_ground);
+    let packet = CEntityPositionSync::new(entity_id, position, delta, yaw, pitch, yaw, on_ground);
     legacy_bytes(&packet, version)
 }
 
@@ -214,6 +216,7 @@ mod tests {
             zero,
             90.0,
             10.0,
+            45.0,
             true,
         );
         let current = legacy_bytes(&packet, CURRENT_MC_VERSION).unwrap();

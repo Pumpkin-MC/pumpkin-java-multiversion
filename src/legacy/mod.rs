@@ -14,7 +14,10 @@
 //!    to the version being left.
 //! 2. Every packet whose encoding changed now fails its fixture: add a branch for the old
 //!    version to its [`LegacyWrite`] impl.
-//! 3. Add the new `*_packets.json` to `assets/legacy_packets` and rerun `pumpkin-codegen`.
+//! 3. Build once with `PUMPKIN_PACKET_IDS_APPEND=<version folder>`: it adds the version and
+//!    core's packet ids to `assets/packet_ids`. A packet the new version renamed shows up as a
+//!    new row: merge it into its old row, keeping the old ids, under the new name, and add the
+//!    old name to `aliases`.
 //! 4. Add the version to `JavaMinecraftVersion`.
 
 pub mod ids;
@@ -100,6 +103,7 @@ pub const KNOWN_VERSIONS: &[JavaMinecraftVersion] = &[
     JavaMinecraftVersion::V_26_1,
     JavaMinecraftVersion::V_26_2,
     JavaMinecraftVersion::V_26_3,
+    JavaMinecraftVersion::V_26_4,
 ];
 
 /// Where an older client expects a packet.
@@ -123,7 +127,7 @@ pub(crate) use legacy_ids;
 
 legacy_ids! {
     CConfigAddResourcePack<'_> => clientbound::config::RESOURCE_PACK_PUSH,
-    CEncryptionRequest<'_> => clientbound::login::HELLO,
+    CEncryptionRequest<'_> => clientbound::login::KEY,
     CLoginSuccess<'_> => clientbound::login::LOGIN_FINISHED,
     CEntityAnimation => clientbound::play::ANIMATE,
     // A swing was an ANIMATE animation before 26.3

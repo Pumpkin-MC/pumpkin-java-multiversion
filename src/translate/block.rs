@@ -32,7 +32,7 @@ pub fn remap_block_entity_type(id: u32, version: JavaMinecraftVersion) -> u32 {
     remap_block_entity_type_id_for_version(id, version)
 }
 
-/// Width of the client's global block state palette, from the highest state 26.3 maps to.
+/// Width of the client's global block state palette, from the highest state 26.4 maps to.
 pub fn direct_bits(version: JavaMinecraftVersion) -> u8 {
     static CACHE: Mutex<Vec<(JavaMinecraftVersion, u8)>> = Mutex::new(Vec::new());
     let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -115,7 +115,7 @@ eras! {
         V1_7 = V_1_7_2,
         /// Per section with packed var long entries and a light flag.
         V1_16 = V_1_16,
-        /// Light flag removed; same as 26.3.
+        /// Light flag removed; same as 26.4.
         V1_20 = V_1_20,
     }
 }

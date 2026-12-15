@@ -1,4 +1,4 @@
-//! Synced registries of older clients. Core only knows 26.3's.
+//! Synced registries of older clients. Core only knows 26.4's.
 
 use crate::legacy::LegacyRegistryNbt;
 use pumpkin_protocol::{
@@ -40,8 +40,9 @@ eras! {
         V1_21_11 = V_1_21_11,
         V26_1 = V_26_1,
         V26_2 = V_26_2,
-        /// Core's own registries.
         V26_3 = V_26_3,
+        /// Core's own registries.
+        V26_4 = V_26_4,
     }
 }
 
@@ -52,7 +53,7 @@ enum Synced {
     Registries(&'static [SyncedRegistry]),
 }
 
-/// `None` for 26.3 and versions without the configuration state.
+/// `None` for 26.4 and versions without the configuration state.
 fn synced_for(version: JavaMinecraftVersion) -> Option<Synced> {
     use DatapackVersion as D;
     Some(match DatapackVersion::of(version) {
@@ -70,7 +71,8 @@ fn synced_for(version: JavaMinecraftVersion) -> Option<Synced> {
         D::V1_21_11 => Synced::Registries(REGISTRIES_1_21_11),
         D::V26_1 => Synced::Registries(REGISTRIES_26_1),
         D::V26_2 => Synced::Registries(REGISTRIES_26_2),
-        D::V26_3 => return None,
+        D::V26_3 => Synced::Registries(REGISTRIES_26_3),
+        D::V26_4 => return None,
     })
 }
 
@@ -116,11 +118,11 @@ pub fn dimension_type_nbt(version: JavaMinecraftVersion, dimension: &str) -> Opt
 
 type Names = &'static [(&'static str, &'static [&'static str])];
 
-/// Entry order of the client's synced registries. `None` for 26.3 and before 1.16.
+/// Entry order of the client's synced registries. `None` for 26.4 and before 1.16.
 fn names_for(version: JavaMinecraftVersion) -> Option<Names> {
     use DatapackVersion as D;
     Some(match DatapackVersion::of(version) {
-        D::V1_7 | D::V26_3 => return None,
+        D::V1_7 | D::V26_4 => return None,
         D::V1_16 => NAMES_1_16,
         D::V1_16_2 => NAMES_1_16_2,
         D::V1_17 => NAMES_1_17,
@@ -138,13 +140,14 @@ fn names_for(version: JavaMinecraftVersion) -> Option<Names> {
         D::V1_21_11 => NAMES_1_21_11,
         D::V26_1 => NAMES_26_1,
         D::V26_2 => NAMES_26_2,
+        D::V26_3 => NAMES_26_3,
     })
 }
 
-/// 26.3's entries of `registry`, in core's id order.
+/// 26.4's entries of `registry`, in core's id order.
 #[must_use]
 pub fn current_names(registry: &str) -> Option<&'static [&'static str]> {
-    NAMES_26_3
+    NAMES_26_4
         .iter()
         .find(|(id, _)| *id == registry)
         .map(|(_, names)| *names)
@@ -158,9 +161,9 @@ pub fn client_lacks_registry(registry: &str, version: JavaMinecraftVersion) -> b
         && names_for(version).is_some_and(|names| !names.iter().any(|(id, _)| *id == registry))
 }
 
-/// 26.3 registry ids mapped to the client's by entry name.
+/// 26.4 registry ids mapped to the client's by entry name.
 pub struct IdRemap {
-    /// Indexed by the 26.3 id.
+    /// Indexed by the 26.4 id.
     pub table: Vec<u32>,
     /// Entries in the client's registry.
     pub client_len: u32,
@@ -174,7 +177,7 @@ impl IdRemap {
 }
 
 /// `registry` without namespace, e.g. `worldgen/biome`. Entries the client lacks become
-/// `fallback`. `None` when the client uses 26.3's order.
+/// `fallback`. `None` when the client uses 26.4's order.
 #[must_use]
 pub fn id_remap(registry: &str, version: JavaMinecraftVersion, fallback: &str) -> Option<IdRemap> {
     let (_, client) = names_for(version)?.iter().find(|(id, _)| *id == registry)?;
@@ -193,7 +196,7 @@ pub fn id_remap(registry: &str, version: JavaMinecraftVersion, fallback: &str) -
     })
 }
 
-/// Tags of the client's datapack that 26.3 no longer has, as `(registry, tag, entry names)`.
+/// Tags of the client's datapack that 26.4 no longer has, as `(registry, tag, entry names)`.
 #[must_use]
 pub fn missing_tags(
     version: JavaMinecraftVersion,
@@ -217,6 +220,7 @@ pub fn missing_tags(
         D::V1_21_11 => MISSING_TAGS_1_21_11,
         D::V26_1 => MISSING_TAGS_26_1,
         D::V26_2 => MISSING_TAGS_26_2,
+        D::V26_3 => MISSING_TAGS_26_3,
         _ => &[],
     }
 }
@@ -237,10 +241,10 @@ pub fn id_remap_or_drop(registry: &str, version: JavaMinecraftVersion) -> Option
     )
 }
 
-/// REGISTRY_DATA: swaps 26.3's entries for the client version's vanilla ones.
+/// REGISTRY_DATA: swaps 26.4's entries for the client version's vanilla ones.
 /// `None` when the client does not sync this registry and the packet must be dropped.
 // TODO: datapack damage types merged by core are lost; merge them into the version's list.
-// TODO: play packets still carry 26.3 ids of dimension types, damage types, variants and
+// TODO: play packets still carry 26.4 ids of dimension types, damage types, variants and
 // enchantments; remap them with `id_remap` where the orders differ.
 #[must_use]
 pub fn registry_data_from_current(

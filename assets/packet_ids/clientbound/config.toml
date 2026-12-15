@@ -1,0 +1,92 @@
+# Each packet lists the versions its id changed in; an id holds until the next listed
+# version, -1 where the packet doesn't exist. `aliases`: other names for the packet's
+# constant, such as its names before a rename.
+
+[CLEAR_DIALOG]
+1_21_6 = 17
+26_3 = 18
+
+[CODE_OF_CONDUCT]
+1_21_9 = 19
+26_3 = 20
+
+[COMMANDS]
+26_4 = 21
+
+[COOKIE_REQUEST]
+1_20_5 = 0
+
+[CUSTOM_PAYLOAD]
+1_20_2 = 0
+1_20_5 = 1
+
+[CUSTOM_REPORT_DETAILS]
+1_21 = 15
+26_3 = 16
+
+[DISCONNECT]
+1_20_2 = 1
+1_20_5 = 2
+
+[FINISH_CONFIGURATION]
+1_20_2 = 2
+1_20_5 = 3
+
+[KEEP_ALIVE]
+1_20_2 = 3
+1_20_5 = 4
+
+[PING]
+1_20_2 = 4
+1_20_5 = 5
+
+[POST_EFFECTS]
+26_3 = 10
+
+[REGISTRY_DATA]
+1_20_2 = 5
+1_20_5 = 7
+
+[RESET_CHAT]
+1_20_5 = 6
+
+[RESOURCE_PACK_POP]
+1_20_3 = 6
+1_20_5 = 8
+
+[RESOURCE_PACK_PUSH]
+1_20_2 = 6
+1_20_3 = 7
+1_20_5 = 9
+
+[SELECT_KNOWN_PACKS]
+1_20_5 = 14
+26_3 = 15
+
+[SERVER_LINKS]
+1_21 = 16
+26_3 = 17
+
+[SHOW_DIALOG]
+1_21_6 = 18
+26_3 = 19
+
+[STORE_COOKIE]
+1_20_5 = 10
+26_3 = 11
+
+[TRANSFER]
+1_20_5 = 11
+26_3 = 12
+
+[UPDATE_ENABLED_FEATURES]
+1_20_2 = 7
+1_20_3 = 8
+1_20_5 = 12
+26_3 = 13
+
+[UPDATE_TAGS]
+1_20_2 = 8
+1_20_3 = 9
+1_20_5 = 13
+26_3 = 14

@@ -25,7 +25,7 @@ impl<'a> LegacyRead<'a> for SEncryptionResponse {
         } else {
             read_encryption_buffer(&mut read, *version)?
         };
-        Ok(Self {
+        Ok(Self::Rsa {
             shared_secret,
             verify_token,
         })

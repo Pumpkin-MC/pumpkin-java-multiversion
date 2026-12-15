@@ -1,4 +1,4 @@
-//! Serverbound play packets from older clients to 26.3.
+//! Serverbound play packets from older clients to 26.4.
 
 use crate::legacy::{LegacyRead, block_pos_to_current};
 use pumpkin_data::packet::CURRENT_MC_VERSION;
@@ -23,7 +23,7 @@ eras! {
         V1_7 = V_1_7_2,
         /// Sequence added.
         V1_19 = V_1_19,
-        /// Yaw and pitch added; same as 26.3.
+        /// Yaw and pitch added; same as 26.4.
         V1_21 = V_1_21,
     }
 }
@@ -34,6 +34,8 @@ eras! {
         V1_7 = V_1_7_2,
         /// Front flag before the lines.
         V1_20 = V_1_20,
+        /// Front flag as a var int after the lines; same as 26.4.
+        V26_3 = V_26_3,
     }
 }
 
@@ -56,7 +58,7 @@ eras! {
         V1_8 = V_1_8,
         /// Sneak actions also sent as the shift flag of PLAYER_INPUT.
         V1_21_2 = V_1_21_2,
-        /// Sneak actions removed; same as 26.3.
+        /// Sneak actions removed; same as 26.4.
         V1_21_6 = V_1_21_6,
     }
 }
@@ -65,7 +67,7 @@ eras! {
     enum DifficultyFormat {
         /// u8.
         V1_7 = V_1_7_2,
-        /// Var int; same as 26.3.
+        /// Var int; same as 26.4.
         V1_21_6 = V_1_21_6,
     }
 }
@@ -76,7 +78,7 @@ eras! {
         V1_7 = V_1_7_2,
         /// Sideways and forward floats, flags byte (jump 1, sneak 2).
         V1_8 = V_1_8,
-        /// Bitmask; same as 26.3.
+        /// Bitmask; same as 26.4.
         V1_21_2 = V_1_21_2,
     }
 }
@@ -85,7 +87,7 @@ eras! {
     enum MoveVehicleFormat {
         /// No on-ground flag.
         V1_7 = V_1_7_2,
-        /// Same as 26.3.
+        /// Same as 26.4.
         V1_21_4 = V_1_21_4,
     }
 }
@@ -94,7 +96,7 @@ eras! {
     enum ButtonClickFormat {
         /// u8 window, i8 button.
         V1_7 = V_1_7_2,
-        /// Var ints; same as 26.3.
+        /// Var ints; same as 26.4.
         V1_21_2 = V_1_21_2,
     }
 }
@@ -105,12 +107,12 @@ eras! {
         V1_7 = V_1_7_2,
         /// Right clicks send interact-at, then interact.
         V1_8 = V_1_8,
-        /// Attacks split into ATTACK; same as 26.3.
+        /// Attacks split into ATTACK; same as 26.4.
         V26_1 = V_26_1,
     }
 }
 
-/// INTERACT, as the 26.3 `(packet id, payload)`: attacks become ATTACK, interact-at the new
+/// INTERACT, as the 26.4 `(packet id, payload)`: attacks become ATTACK, interact-at the new
 /// INTERACT. `None` drops the plain interact that follows an interact-at.
 // TODO: spectators should send TELEPORT_TO_ENTITY instead of ATTACK
 pub fn interact_to_current(
@@ -186,7 +188,7 @@ pub fn player_command_to_current(
     }
 }
 
-/// `CLIENT_COMMAND`: drops legacy `OPEN_INVENTORY_ACHIEVEMENT` (`2` before 1.16) so 26.3 does
+/// `CLIENT_COMMAND`: drops legacy `OPEN_INVENTORY_ACHIEVEMENT` (`2` before 1.16) so 26.4 does
 /// not interpret it as `REQUEST_GAMERULE_VALUES`, and converts 1.7 `u8` action IDs.
 pub fn client_command_to_current(
     mut payload: &[u8],
@@ -266,7 +268,7 @@ pub fn use_item_on_to_current(
     Some((play::USE_ITEM_ON.current(), out))
 }
 
-/// `None` when the payload is already in the 26.3 format. Only called for clients below 26.3.
+/// `None` when the payload is already in the 26.4 format. Only called for clients below 26.4.
 /// `rotation` is the player's yaw and pitch, for packets that did not carry them yet.
 #[expect(clippy::too_many_lines)]
 pub fn play_to_current(
@@ -359,7 +361,7 @@ pub fn play_to_current(
     }
 
     // ACCEPT_TELEPORTATION (only teleport_id: VarInt before 26.3)
-    if new_id == play::ACCEPT_TELEPORTATION.current() {
+    if new_id == play::ACCEPT_TELEPORTATION.current() && version < JavaMinecraftVersion::V_26_3 {
         let teleport_id = payload.get_var_int().ok()?;
         let mut out = Vec::new();
         let _ = out.write_var_int(&teleport_id);
@@ -390,7 +392,7 @@ pub fn play_to_current(
     }
 
     // SIGN_UPDATE (26.3 moved the front flag after the lines as a var int)
-    if new_id == play::SIGN_UPDATE.current() {
+    if new_id == play::SIGN_UPDATE.current() && SignFormat::of(version) < SignFormat::V26_3 {
         let mut out = Vec::new();
         if version <= JavaMinecraftVersion::V_1_7_6 {
             let x = payload.get_i32_be().ok()?;
@@ -418,7 +420,7 @@ pub fn play_to_current(
         return Some(out);
     }
 
-    // PLAYER_ACTION (26.3 shifted statuses above 0 by one)
+    // PLAYER_ACTION: statuses as 26.4 orders them
     if new_id == play::PLAYER_ACTION.current() {
         let format = PlayerActionFormat::of(version);
         let status = if format >= PlayerActionFormat::V1_9 {
@@ -444,11 +446,14 @@ pub fn play_to_current(
         } else {
             VarInt(0)
         };
-        let new_status = if status.0 >= 1 {
-            VarInt(status.0 + 1)
-        } else {
-            status
-        };
+        // CHANGE_DESTROY_DIRECTION became status 1 in 26.3, CANCEL_USE_ITEM status 7 in 26.4
+        let mut new_status = status;
+        if version < JavaMinecraftVersion::V_26_3 && new_status.0 >= 1 {
+            new_status.0 += 1;
+        }
+        if new_status.0 >= 7 {
+            new_status.0 += 1;
+        }
         let mut out = Vec::new();
         let _ = out.write_var_int(&new_status);
         out.extend_from_slice(&pos_bytes);
