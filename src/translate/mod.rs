@@ -1,4 +1,4 @@
-//! Payload translation between 26.3 and older clients, one file per encoding step.
+//! Payload translation between 26.4 and older clients, one file per encoding step.
 
 use crate::legacy::LegacyWrite;
 use pumpkin_protocol::ServerPacket;
@@ -68,7 +68,7 @@ pub mod tags;
 pub mod team;
 pub mod time;
 
-/// Reads `P` as 26.3 and writes it for `version`.
+/// Reads `P` as 26.4 and writes it for `version`.
 pub(crate) fn reencode_current<'a, P: ServerPacket<'a> + LegacyWrite>(
     mut payload: &'a [u8],
     version: JavaMinecraftVersion,
@@ -113,10 +113,10 @@ mod tests {
         assert_eq!(ChunkFormat::of(V::V_1_18), ChunkFormat::V1_18);
         assert_eq!(ChunkFormat::of(V::V_1_21_4), ChunkFormat::V1_18);
         assert_eq!(ChunkFormat::of(V::V_1_21_11), ChunkFormat::V1_21_6);
-        assert_eq!(ChunkFormat::of(V::V_26_3), ChunkFormat::V26_1);
+        assert_eq!(ChunkFormat::of(V::V_26_4), ChunkFormat::V26_1);
         // Eras may start mid-release: 1.19.4 already uses the 1.20 datapack
         assert_eq!(DatapackVersion::of(V::V_1_19_3), DatapackVersion::V1_19);
         assert_eq!(DatapackVersion::of(V::V_1_19_4), DatapackVersion::V1_20);
-        assert_eq!(DatapackVersion::of(V::Unknown), DatapackVersion::V26_3);
+        assert_eq!(DatapackVersion::of(V::Unknown), DatapackVersion::V26_4);
     }
 }

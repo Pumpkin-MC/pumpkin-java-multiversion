@@ -21,7 +21,7 @@ use crate::translate::{
 
 include!(concat!(env!("OUT_DIR"), "/block_id.rs"));
 
-/// 26.3 block ids as the client's. Blocks the client lacks become the block their default
+/// 26.4 block ids as the client's. Blocks the client lacks become the block their default
 /// state is shown as, like Via's block state substitutes.
 struct BlockIds {
     version: JavaMinecraftVersion,
@@ -82,7 +82,7 @@ impl BlockIds {
     }
 }
 
-/// How a registry's 26.3 ids become the client's.
+/// How a registry's 26.4 ids become the client's.
 enum IdMap {
     Block(Option<BlockIds>),
     Item,
@@ -104,7 +104,7 @@ impl IdMap {
         }
     }
 
-    /// 26.3 id of an entry name, for the tags 26.3 no longer has.
+    /// 26.4 id of an entry name, for the tags 26.4 no longer has.
     fn current_id(key: RegistryKey, name: &str) -> Option<u32> {
         match key {
             RegistryKey::Block => Block::from_name(name).map(|block| u32::from(block.id.as_u16())),
@@ -211,7 +211,7 @@ fn pre_1_19_missing_tags(
 
 /// Keeps the registries the client knows, with the entries as the client's ids (ViaBackwards
 /// `TagRewriter`). Blocks the client lacks become their substitute, other missing entries are
-/// dropped. Tags of the client's version that 26.3 no longer has are added back.
+/// dropped. Tags of the client's version that 26.4 no longer has are added back.
 pub fn update_tags_from_current(
     mut payload: &[u8],
     version: JavaMinecraftVersion,

@@ -15,8 +15,12 @@ aliases = ["SPAWN_ENTITY"]
 1_9 = 0
 1_19_4 = 1
 
+[ADD_ENTITY_MOTION]
+26_4 = 2
+
 [ADD_TRANSIENT_BLOCK]
 26_3 = 37
+26_4 = 38
 
 [ANIMATE]
 aliases = ["ENTITY_ANIMATION"]
@@ -28,6 +32,7 @@ aliases = ["ENTITY_ANIMATION"]
 1_19_4 = 4
 1_20_2 = 3
 1_21_5 = 2
+26_4 = 3
 
 [AWARD_STATS]
 aliases = ["STATISTICS"]
@@ -39,6 +44,7 @@ aliases = ["STATISTICS"]
 1_19_4 = 5
 1_20_2 = 4
 1_21_5 = 3
+26_4 = 4
 
 [BLOCK_CHANGED_ACK]
 aliases = ["ACKNOWLEDGE_BLOCK_CHANGES"]
@@ -46,6 +52,7 @@ aliases = ["ACKNOWLEDGE_BLOCK_CHANGES"]
 1_19_4 = 6
 1_20_2 = 5
 1_21_5 = 4
+26_4 = 5
 
 [BLOCK_DESTRUCTION]
 aliases = ["BLOCK_BREAK_ANIMATION"]
@@ -58,6 +65,7 @@ aliases = ["BLOCK_BREAK_ANIMATION"]
 1_19_4 = 7
 1_20_2 = 6
 1_21_5 = 5
+26_4 = 6
 
 [BLOCK_ENTITY_DATA]
 1_7_2 = 53
@@ -69,6 +77,7 @@ aliases = ["BLOCK_BREAK_ANIMATION"]
 1_19_4 = 8
 1_20_2 = 7
 1_21_5 = 6
+26_4 = 7
 
 [BLOCK_EVENT]
 aliases = ["BLOCK_ACTION"]
@@ -81,6 +90,7 @@ aliases = ["BLOCK_ACTION"]
 1_19_4 = 9
 1_20_2 = 8
 1_21_5 = 7
+26_4 = 8
 
 [BLOCK_UPDATE]
 aliases = ["BLOCK_CHANGE"]
@@ -93,6 +103,7 @@ aliases = ["BLOCK_CHANGE"]
 1_19_4 = 10
 1_20_2 = 9
 1_21_5 = 8
+26_4 = 9
 
 [BOSS_EVENT]
 aliases = ["BOSS_BAR"]
@@ -104,6 +115,7 @@ aliases = ["BOSS_BAR"]
 1_19_4 = 11
 1_20_2 = 10
 1_21_5 = 9
+26_4 = 10
 
 [BUNDLE_DELIMITER]
 aliases = ["BUNDLE"]
@@ -120,6 +132,7 @@ aliases = ["SERVER_DIFFICULTY"]
 1_19_4 = 12
 1_20_2 = 11
 1_21_5 = 10
+26_4 = 11
 
 [CHAT]
 aliases = ["CHAT_MESSAGE"]
@@ -139,22 +152,26 @@ aliases = ["CHAT_MESSAGE"]
 1_19_4 = 13
 1_20_2 = 14
 1_21_5 = 13
+26_4 = 14
 
 [CHUNK_BATCH_FINISHED]
 aliases = ["CHUNK_BATCH_END"]
 1_20_2 = 12
 1_21_5 = 11
+26_4 = 12
 
 [CHUNK_BATCH_START]
 aliases = ["CHUNK_BATCH_BEGIN"]
 1_20_2 = 13
 1_21_5 = 12
+26_4 = 13
 
 [CLEAR_DIALOG]
 1_21_6 = 132
 1_21_9 = 137
 26_1 = 139
 26_3 = 142
+26_4 = 143
 
 [CLEAR_TITLES]
 1_17 = 16
@@ -163,6 +180,7 @@ aliases = ["CHUNK_BATCH_BEGIN"]
 1_19_4 = 14
 1_20_2 = 15
 1_21_5 = 14
+26_4 = 15
 
 [COMBAT_EVENT]
 1_8 = 66
@@ -187,6 +205,7 @@ aliases = ["DECLARE_COMMANDS"]
 1_19_4 = 16
 1_20_2 = 17
 1_21_5 = 16
+26_4 = 17
 
 [COMMAND_SUGGESTIONS]
 aliases = ["TAB_COMPLETE"]
@@ -202,6 +221,7 @@ aliases = ["TAB_COMPLETE"]
 1_19_4 = 15
 1_20_2 = 16
 1_21_5 = 15
+26_4 = 16
 
 [CONTAINER_CLOSE]
 aliases = ["CLOSE_WINDOW"]
@@ -217,6 +237,7 @@ aliases = ["CLOSE_WINDOW"]
 1_19_4 = 17
 1_20_2 = 18
 1_21_5 = 17
+26_4 = 18
 
 [CONTAINER_SET_CONTENT]
 aliases = ["WINDOW_ITEMS"]
@@ -233,6 +254,7 @@ aliases = ["WINDOW_ITEMS"]
 1_19_4 = 18
 1_20_2 = 19
 1_21_5 = 18
+26_4 = 19
 
 [CONTAINER_SET_DATA]
 aliases = ["WINDOW_PROPERTY"]
@@ -249,6 +271,7 @@ aliases = ["WINDOW_PROPERTY"]
 1_19_4 = 19
 1_20_2 = 20
 1_21_5 = 19
+26_4 = 20
 
 [CONTAINER_SET_SLOT]
 aliases = ["SET_SLOT"]
@@ -265,10 +288,12 @@ aliases = ["SET_SLOT"]
 1_19_4 = 20
 1_20_2 = 21
 1_21_5 = 20
+26_4 = 21
 
 [COOKIE_REQUEST]
 1_20_5 = 22
 1_21_5 = 21
+26_4 = 22
 
 [COOLDOWN]
 1_9 = 23
@@ -284,6 +309,7 @@ aliases = ["SET_SLOT"]
 1_20_2 = 22
 1_20_5 = 23
 1_21_5 = 22
+26_4 = 23
 
 [CUSTOM_CHAT_COMPLETIONS]
 1_19_1 = 21
@@ -292,6 +318,7 @@ aliases = ["SET_SLOT"]
 1_20_2 = 23
 1_20_5 = 24
 1_21_5 = 23
+26_4 = 24
 
 [CUSTOM_PAYLOAD]
 aliases = ["PLUGIN_MESSAGE"]
@@ -310,6 +337,7 @@ aliases = ["PLUGIN_MESSAGE"]
 1_20_2 = 24
 1_20_5 = 25
 1_21_5 = 24
+26_4 = 25
 
 [CUSTOM_REPORT_DETAILS]
 1_21 = 122
@@ -317,29 +345,36 @@ aliases = ["PLUGIN_MESSAGE"]
 1_21_9 = 134
 26_1 = 136
 26_3 = 139
+26_4 = 140
 
 [DAMAGE_EVENT]
 1_19_4 = 24
 1_20_2 = 25
 1_20_5 = 26
 1_21_5 = 25
+26_4 = 26
 
 [DEBUG_BLOCK_VALUE]
 1_21_9 = 26
+26_4 = 27
 
 [DEBUG_CHUNK_VALUE]
 1_21_9 = 27
+26_4 = 28
 
 [DEBUG_ENTITY_VALUE]
 1_21_9 = 28
+26_4 = 29
 
 [DEBUG_EVENT]
 1_21_9 = 29
+26_4 = 30
 
 [DEBUG_SAMPLE]
 1_20_5 = 27
 1_21_5 = 26
 1_21_9 = 30
+26_4 = 31
 
 [DELETE_CHAT]
 1_19_1 = 24
@@ -349,6 +384,7 @@ aliases = ["PLUGIN_MESSAGE"]
 1_20_5 = 28
 1_21_5 = 27
 1_21_9 = 31
+26_4 = 32
 
 [DISCONNECT]
 1_7_2 = 64
@@ -367,6 +403,7 @@ aliases = ["PLUGIN_MESSAGE"]
 1_20_5 = 29
 1_21_5 = 28
 1_21_9 = 32
+26_4 = 33
 
 [DISGUISED_CHAT]
 1_19_3 = 24
@@ -375,6 +412,7 @@ aliases = ["PLUGIN_MESSAGE"]
 1_20_5 = 30
 1_21_5 = 29
 1_21_9 = 33
+26_4 = 34
 
 [DISPLAY_CHAT_PREVIEW]
 1_19 = 75
@@ -399,6 +437,7 @@ aliases = ["ENTITY_STATUS"]
 1_20_5 = 31
 1_21_5 = 30
 1_21_9 = 34
+26_4 = 35
 
 [ENTITY_MOVEMENT]
 1_7_2 = 20
@@ -415,6 +454,7 @@ aliases = ["ENTITY_STATUS"]
 1_21_2 = 32
 1_21_5 = 31
 1_21_9 = 35
+26_4 = 36
 
 [EXPLODE]
 aliases = ["EXPLOSION"]
@@ -435,6 +475,7 @@ aliases = ["EXPLOSION"]
 1_21_2 = 33
 1_21_5 = 32
 1_21_9 = 36
+26_4 = 37
 
 [FORGET_LEVEL_CHUNK]
 aliases = ["UNLOAD_CHUNK"]
@@ -455,6 +496,7 @@ aliases = ["UNLOAD_CHUNK"]
 1_21_5 = 33
 1_21_9 = 37
 26_3 = 38
+26_4 = 39
 
 [GAME_EVENT]
 aliases = ["CHANGE_GAME_STATE"]
@@ -476,15 +518,18 @@ aliases = ["CHANGE_GAME_STATE"]
 1_21_5 = 34
 1_21_9 = 38
 26_3 = 39
+26_4 = 40
 
 [GAME_RULE_VALUES]
 26_1 = 39
 26_3 = 40
+26_4 = 41
 
 [GAME_TEST_HIGHLIGHT_POS]
 1_21_9 = 39
 26_1 = 40
 26_3 = 41
+26_4 = 42
 
 [HURT_ANIMATION]
 1_19_4 = 33
@@ -495,6 +540,7 @@ aliases = ["CHANGE_GAME_STATE"]
 1_21_9 = 41
 26_1 = 42
 26_3 = 43
+26_4 = 44
 
 [INITIALIZE_BORDER]
 aliases = ["INITIALIZE_WORLD_BORDER"]
@@ -510,6 +556,7 @@ aliases = ["INITIALIZE_WORLD_BORDER"]
 1_21_9 = 42
 26_1 = 43
 26_3 = 44
+26_4 = 45
 
 [KEEP_ALIVE]
 1_7_2 = 0
@@ -531,6 +578,7 @@ aliases = ["INITIALIZE_WORLD_BORDER"]
 1_21_9 = 43
 26_1 = 44
 26_3 = 45
+26_4 = 46
 
 [LEVEL_CHUNK_WITH_LIGHT]
 aliases = ["CHUNK_DATA"]
@@ -553,6 +601,7 @@ aliases = ["CHUNK_DATA"]
 1_21_9 = 44
 26_1 = 45
 26_3 = 46
+26_4 = 47
 
 [LEVEL_EVENT]
 aliases = ["EFFECT"]
@@ -575,6 +624,7 @@ aliases = ["EFFECT"]
 1_21_9 = 45
 26_1 = 46
 26_3 = 47
+26_4 = 48
 
 [LEVEL_PARTICLES]
 aliases = ["PARTICLE"]
@@ -597,6 +647,7 @@ aliases = ["PARTICLE"]
 1_21_9 = 46
 26_1 = 47
 26_3 = 48
+26_4 = 49
 
 [LIGHT_UPDATE]
 1_14 = 36
@@ -615,6 +666,7 @@ aliases = ["PARTICLE"]
 1_21_9 = 47
 26_1 = 48
 26_3 = 49
+26_4 = 50
 
 [LOGIN]
 aliases = ["JOIN_GAME"]
@@ -636,10 +688,12 @@ aliases = ["JOIN_GAME"]
 1_21_9 = 48
 26_1 = 49
 26_3 = 50
+26_4 = 51
 
 [LOW_DISK_SPACE_WARNING]
 26_1 = 50
 26_3 = 51
+26_4 = 52
 
 [MAP_CHUNK_BULK]
 1_7_2 = 38
@@ -665,6 +719,7 @@ aliases = ["MAP_DATA"]
 1_21_9 = 49
 26_1 = 51
 26_3 = 52
+26_4 = 53
 
 [MERCHANT_OFFERS]
 1_14 = 39
@@ -683,6 +738,7 @@ aliases = ["MAP_DATA"]
 1_21_9 = 50
 26_1 = 52
 26_3 = 53
+26_4 = 54
 
 [MOUNT_SCREEN_OPEN]
 aliases = ["OPEN_HORSE_WINDOW"]
@@ -702,6 +758,7 @@ aliases = ["OPEN_HORSE_WINDOW"]
 1_21_9 = 40
 26_1 = 41
 26_3 = 42
+26_4 = 43
 
 [MOVE_ENTITY_POS]
 aliases = ["ENTITY_RELATIVE_MOVE"]
@@ -724,6 +781,7 @@ aliases = ["ENTITY_RELATIVE_MOVE"]
 1_21_9 = 51
 26_1 = 53
 26_3 = 54
+26_4 = 55
 
 [MOVE_ENTITY_POS_ROT]
 aliases = ["ENTITY_RELATIVE_MOVE_AND_ROTATION"]
@@ -746,6 +804,7 @@ aliases = ["ENTITY_RELATIVE_MOVE_AND_ROTATION"]
 1_21_9 = 52
 26_1 = 54
 26_3 = 55
+26_4 = 56
 
 [MOVE_ENTITY_ROT]
 aliases = ["ENTITY_ROTATION"]
@@ -768,6 +827,7 @@ aliases = ["ENTITY_ROTATION"]
 1_21_9 = 54
 26_1 = 56
 26_3 = 57
+26_4 = 58
 
 [MOVE_MINECART_ALONG_TRACK]
 aliases = ["MOVE_MINECART"]
@@ -776,6 +836,7 @@ aliases = ["MOVE_MINECART"]
 1_21_9 = 53
 26_1 = 55
 26_3 = 56
+26_4 = 57
 
 [MOVE_VEHICLE]
 1_9 = 41
@@ -796,6 +857,7 @@ aliases = ["MOVE_MINECART"]
 1_21_9 = 55
 26_1 = 57
 26_3 = 58
+26_4 = 59
 
 [NAMED_SOUND_EFFECT]
 1_9 = 25
@@ -826,6 +888,7 @@ aliases = ["MOVE_MINECART"]
 1_21_9 = 56
 26_1 = 58
 26_3 = 59
+26_4 = 60
 
 [OPEN_SCREEN]
 aliases = ["OPEN_WINDOW"]
@@ -848,6 +911,7 @@ aliases = ["OPEN_WINDOW"]
 1_21_9 = 57
 26_1 = 59
 26_3 = 60
+26_4 = 61
 
 [OPEN_SIGN_EDITOR]
 1_7_2 = 54
@@ -869,6 +933,7 @@ aliases = ["OPEN_WINDOW"]
 1_21_9 = 58
 26_1 = 60
 26_3 = 61
+26_4 = 62
 
 [PING]
 1_17 = 48
@@ -883,6 +948,7 @@ aliases = ["OPEN_WINDOW"]
 1_21_9 = 59
 26_1 = 61
 26_3 = 62
+26_4 = 63
 
 [PLACE_GHOST_RECIPE]
 aliases = ["CRAFT_RECIPE_RESPONSE"]
@@ -904,6 +970,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 61
 26_1 = 63
 26_3 = 64
+26_4 = 65
 
 [PLAYER_ABILITIES]
 1_7_2 = 57
@@ -926,6 +993,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 62
 26_1 = 64
 26_3 = 65
+26_4 = 66
 
 [PLAYER_CHAT]
 1_19 = 48
@@ -939,6 +1007,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 63
 26_1 = 65
 26_3 = 66
+26_4 = 67
 
 [PLAYER_CHAT_HEADER]
 1_19_1 = 50
@@ -957,6 +1026,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 64
 26_1 = 66
 26_3 = 67
+26_4 = 68
 
 [PLAYER_COMBAT_ENTER]
 1_17 = 52
@@ -971,6 +1041,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 65
 26_1 = 67
 26_3 = 68
+26_4 = 69
 
 [PLAYER_COMBAT_KILL]
 1_17 = 53
@@ -985,6 +1056,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 66
 26_1 = 68
 26_3 = 69
+26_4 = 70
 
 [PLAYER_INFO]
 1_7_2 = 56
@@ -1010,6 +1082,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 67
 26_1 = 69
 26_3 = 70
+26_4 = 71
 
 [PLAYER_INFO_UPDATE]
 1_19_3 = 54
@@ -1021,6 +1094,7 @@ aliases = ["CRAFT_RECIPE_RESPONSE"]
 1_21_9 = 68
 26_1 = 70
 26_3 = 71
+26_4 = 72
 
 [PLAYER_LOOK_AT]
 aliases = ["FACE_PLAYER"]
@@ -1041,6 +1115,7 @@ aliases = ["FACE_PLAYER"]
 1_21_9 = 69
 26_1 = 71
 26_3 = 72
+26_4 = 73
 
 [PLAYER_POSITION]
 aliases = ["PLAYER_POSITION_AND_LOOK"]
@@ -1064,6 +1139,7 @@ aliases = ["PLAYER_POSITION_AND_LOOK"]
 1_21_9 = 70
 26_1 = 72
 26_3 = 73
+26_4 = 74
 
 [PLAYER_ROTATION]
 aliases = ["MOVE_PLAYER_ROT"]
@@ -1072,6 +1148,7 @@ aliases = ["MOVE_PLAYER_ROT"]
 1_21_9 = 71
 26_1 = 73
 26_3 = 74
+26_4 = 75
 
 [PONG_RESPONSE]
 aliases = ["DEBUG_PONG"]
@@ -1082,9 +1159,11 @@ aliases = ["DEBUG_PONG"]
 1_21_9 = 60
 26_1 = 62
 26_3 = 63
+26_4 = 64
 
 [POST_EFFECTS]
 26_3 = 83
+26_4 = 84
 
 [PROJECTILE_POWER]
 1_20_5 = 121
@@ -1092,6 +1171,7 @@ aliases = ["DEBUG_PONG"]
 1_21_9 = 133
 26_1 = 135
 26_3 = 138
+26_4 = 139
 
 [RECIPE_BOOK_ADD]
 1_21_2 = 68
@@ -1099,6 +1179,7 @@ aliases = ["DEBUG_PONG"]
 1_21_9 = 72
 26_1 = 74
 26_3 = 75
+26_4 = 76
 
 [RECIPE_BOOK_REMOVE]
 1_21_2 = 69
@@ -1106,6 +1187,7 @@ aliases = ["DEBUG_PONG"]
 1_21_9 = 73
 26_1 = 75
 26_3 = 76
+26_4 = 77
 
 [RECIPE_BOOK_SETTINGS]
 1_21_2 = 70
@@ -1113,6 +1195,7 @@ aliases = ["DEBUG_PONG"]
 1_21_9 = 74
 26_1 = 76
 26_3 = 77
+26_4 = 78
 
 [REMOVE_ENTITIES]
 aliases = ["DESTROY_ENTITIES"]
@@ -1137,6 +1220,7 @@ aliases = ["DESTROY_ENTITIES"]
 1_21_9 = 75
 26_1 = 77
 26_3 = 78
+26_4 = 79
 
 [REMOVE_MOB_EFFECT]
 aliases = ["REMOVE_ENTITY_EFFECT"]
@@ -1161,6 +1245,7 @@ aliases = ["REMOVE_ENTITY_EFFECT"]
 1_21_9 = 76
 26_1 = 78
 26_3 = 79
+26_4 = 80
 
 [RESET_SCORE]
 1_20_3 = 66
@@ -1170,6 +1255,7 @@ aliases = ["REMOVE_ENTITY_EFFECT"]
 1_21_9 = 77
 26_1 = 79
 26_3 = 80
+26_4 = 81
 
 [RESOURCE_PACK_POP]
 aliases = ["RESOURCE_PACK_REMOVE"]
@@ -1180,6 +1266,7 @@ aliases = ["RESOURCE_PACK_REMOVE"]
 1_21_9 = 78
 26_1 = 80
 26_3 = 81
+26_4 = 82
 
 [RESOURCE_PACK_PUSH]
 aliases = ["RESOURCE_PACK_SEND"]
@@ -1205,6 +1292,7 @@ aliases = ["RESOURCE_PACK_SEND"]
 1_21_9 = 79
 26_1 = 81
 26_3 = 82
+26_4 = 83
 
 [RESPAWN]
 1_7_2 = 7
@@ -1229,6 +1317,7 @@ aliases = ["RESOURCE_PACK_SEND"]
 1_21_9 = 80
 26_1 = 82
 26_3 = 84
+26_4 = 85
 
 [ROTATE_HEAD]
 aliases = ["ENTITY_HEAD_LOOK"]
@@ -1254,6 +1343,7 @@ aliases = ["ENTITY_HEAD_LOOK"]
 1_21_9 = 81
 26_1 = 83
 26_3 = 85
+26_4 = 86
 
 [SCULK_VIBRATION_SIGNAL]
 1_17 = 5
@@ -1280,6 +1370,7 @@ aliases = ["MULTI_BLOCK_CHANGE"]
 1_21_9 = 82
 26_1 = 84
 26_3 = 86
+26_4 = 87
 
 [SELECT_ADVANCEMENTS_TAB]
 1_12 = 54
@@ -1301,6 +1392,7 @@ aliases = ["MULTI_BLOCK_CHANGE"]
 1_21_9 = 83
 26_1 = 85
 26_3 = 87
+26_4 = 88
 
 [SERVER_DATA]
 1_19 = 63
@@ -1315,6 +1407,7 @@ aliases = ["MULTI_BLOCK_CHANGE"]
 1_21_9 = 84
 26_1 = 86
 26_3 = 88
+26_4 = 89
 
 [SERVER_LINKS]
 1_21 = 123
@@ -1322,6 +1415,7 @@ aliases = ["MULTI_BLOCK_CHANGE"]
 1_21_9 = 135
 26_1 = 137
 26_3 = 140
+26_4 = 141
 
 [SET_ACTION_BAR_TEXT]
 aliases = ["ACTION_BAR"]
@@ -1338,6 +1432,7 @@ aliases = ["ACTION_BAR"]
 1_21_9 = 85
 26_1 = 87
 26_3 = 89
+26_4 = 90
 
 [SET_BORDER_CENTER]
 aliases = ["WORLD_BORDER_CENTER"]
@@ -1354,6 +1449,7 @@ aliases = ["WORLD_BORDER_CENTER"]
 1_21_9 = 86
 26_1 = 88
 26_3 = 90
+26_4 = 91
 
 [SET_BORDER_LERP_SIZE]
 aliases = ["WORLD_BORDER_LERP_SIZE"]
@@ -1370,6 +1466,7 @@ aliases = ["WORLD_BORDER_LERP_SIZE"]
 1_21_9 = 87
 26_1 = 89
 26_3 = 91
+26_4 = 92
 
 [SET_BORDER_SIZE]
 aliases = ["WORLD_BORDER_SIZE"]
@@ -1386,6 +1483,7 @@ aliases = ["WORLD_BORDER_SIZE"]
 1_21_9 = 88
 26_1 = 90
 26_3 = 92
+26_4 = 93
 
 [SET_BORDER_WARNING_DELAY]
 aliases = ["WORLD_BORDER_WARNING_DELAY"]
@@ -1402,6 +1500,7 @@ aliases = ["WORLD_BORDER_WARNING_DELAY"]
 1_21_9 = 89
 26_1 = 91
 26_3 = 93
+26_4 = 94
 
 [SET_BORDER_WARNING_DISTANCE]
 aliases = ["WORLD_BORDER_WARNING_REACH"]
@@ -1418,6 +1517,7 @@ aliases = ["WORLD_BORDER_WARNING_REACH"]
 1_21_9 = 90
 26_1 = 92
 26_3 = 94
+26_4 = 95
 
 [SET_CAMERA]
 1_8 = 67
@@ -1441,6 +1541,7 @@ aliases = ["WORLD_BORDER_WARNING_REACH"]
 1_21_9 = 91
 26_1 = 93
 26_3 = 95
+26_4 = 96
 
 [SET_CHUNK_CACHE_CENTER]
 aliases = ["UPDATE_VIEW_POSITION"]
@@ -1460,6 +1561,7 @@ aliases = ["UPDATE_VIEW_POSITION"]
 1_21_9 = 92
 26_1 = 94
 26_3 = 96
+26_4 = 97
 
 [SET_CHUNK_CACHE_RADIUS]
 aliases = ["UPDATE_VIEW_DISTANCE"]
@@ -1479,6 +1581,7 @@ aliases = ["UPDATE_VIEW_DISTANCE"]
 1_21_9 = 93
 26_1 = 95
 26_3 = 97
+26_4 = 98
 
 [SET_COMPRESSION]
 1_8 = 70
@@ -1490,6 +1593,7 @@ aliases = ["UPDATE_VIEW_DISTANCE"]
 1_21_9 = 94
 26_1 = 96
 26_3 = 98
+26_4 = 99
 
 [SET_DEFAULT_SPAWN_POSITION]
 aliases = ["SPAWN_POSITION"]
@@ -1515,6 +1619,7 @@ aliases = ["SPAWN_POSITION"]
 1_21_9 = 95
 26_1 = 97
 26_3 = 99
+26_4 = 100
 
 [SET_DISPLAY_OBJECTIVE]
 aliases = ["DISPLAY_SCOREBOARD"]
@@ -1539,6 +1644,7 @@ aliases = ["DISPLAY_SCOREBOARD"]
 1_21_9 = 96
 26_1 = 98
 26_3 = 100
+26_4 = 101
 
 [SET_ENTITY_DATA]
 aliases = ["ENTITY_METADATA"]
@@ -1563,6 +1669,7 @@ aliases = ["ENTITY_METADATA"]
 1_21_9 = 97
 26_1 = 99
 26_3 = 101
+26_4 = 102
 
 [SET_ENTITY_LINK]
 aliases = ["ATTACH_ENTITY"]
@@ -1587,6 +1694,7 @@ aliases = ["ATTACH_ENTITY"]
 1_21_9 = 98
 26_1 = 100
 26_3 = 102
+26_4 = 103
 
 [SET_ENTITY_MOTION]
 aliases = ["ENTITY_VELOCITY"]
@@ -1611,6 +1719,7 @@ aliases = ["ENTITY_VELOCITY"]
 1_21_9 = 99
 26_1 = 101
 26_3 = 103
+26_4 = 104
 
 [SET_EQUIPMENT]
 aliases = ["ENTITY_EQUIPMENT"]
@@ -1635,6 +1744,7 @@ aliases = ["ENTITY_EQUIPMENT"]
 1_21_9 = 100
 26_1 = 102
 26_3 = 104
+26_4 = 105
 
 [SET_EXPERIENCE]
 1_7_2 = 31
@@ -1658,6 +1768,7 @@ aliases = ["ENTITY_EQUIPMENT"]
 1_21_9 = 101
 26_1 = 103
 26_3 = 105
+26_4 = 106
 
 [SET_HEALTH]
 aliases = ["UPDATE_HEALTH"]
@@ -1682,6 +1793,7 @@ aliases = ["UPDATE_HEALTH"]
 1_21_9 = 102
 26_1 = 104
 26_3 = 106
+26_4 = 107
 
 [SET_HELD_SLOT]
 aliases = ["HELD_ITEM_CHANGE", "SET_CARRIED_ITEM"]
@@ -1706,6 +1818,7 @@ aliases = ["HELD_ITEM_CHANGE", "SET_CARRIED_ITEM"]
 1_21_9 = 103
 26_1 = 105
 26_3 = 107
+26_4 = 108
 
 [SET_OBJECTIVE]
 aliases = ["SCOREBOARD_OBJECTIVE"]
@@ -1730,6 +1843,7 @@ aliases = ["SCOREBOARD_OBJECTIVE"]
 1_21_9 = 104
 26_1 = 106
 26_3 = 108
+26_4 = 109
 
 [SET_PASSENGERS]
 1_9 = 64
@@ -1752,6 +1866,7 @@ aliases = ["SCOREBOARD_OBJECTIVE"]
 1_21_9 = 105
 26_1 = 107
 26_3 = 109
+26_4 = 110
 
 [SET_PLAYER_INVENTORY]
 1_21_2 = 102
@@ -1759,6 +1874,7 @@ aliases = ["SCOREBOARD_OBJECTIVE"]
 1_21_9 = 106
 26_1 = 108
 26_3 = 110
+26_4 = 111
 
 [SET_PLAYER_TEAM]
 1_7_2 = 62
@@ -1782,6 +1898,7 @@ aliases = ["SCOREBOARD_OBJECTIVE"]
 1_21_9 = 107
 26_1 = 109
 26_3 = 111
+26_4 = 112
 
 [SET_SCORE]
 aliases = ["UPDATE_SCORE"]
@@ -1806,6 +1923,7 @@ aliases = ["UPDATE_SCORE"]
 1_21_9 = 108
 26_1 = 110
 26_3 = 112
+26_4 = 113
 
 [SET_SIMULATION_DISTANCE]
 aliases = ["UPDATE_SIMULATION_DISTANCE"]
@@ -1821,6 +1939,7 @@ aliases = ["UPDATE_SIMULATION_DISTANCE"]
 1_21_9 = 109
 26_1 = 111
 26_3 = 113
+26_4 = 114
 
 [SET_SUBTITLE_TEXT]
 aliases = ["SET_TITLE_SUBTITLE"]
@@ -1837,6 +1956,7 @@ aliases = ["SET_TITLE_SUBTITLE"]
 1_21_9 = 110
 26_1 = 112
 26_3 = 114
+26_4 = 115
 
 [SET_TIME]
 aliases = ["TIME_UPDATE"]
@@ -1861,6 +1981,7 @@ aliases = ["TIME_UPDATE"]
 1_21_9 = 111
 26_1 = 113
 26_3 = 115
+26_4 = 116
 
 [SET_TITLES_ANIMATION]
 aliases = ["SET_TITLE_TIMES"]
@@ -1877,6 +1998,7 @@ aliases = ["SET_TITLE_TIMES"]
 1_21_9 = 113
 26_1 = 115
 26_3 = 117
+26_4 = 118
 
 [SET_TITLE_TEXT]
 1_17 = 89
@@ -1892,12 +2014,14 @@ aliases = ["SET_TITLE_TIMES"]
 1_21_9 = 112
 26_1 = 114
 26_3 = 116
+26_4 = 117
 
 [SHOW_DIALOG]
 1_21_6 = 133
 1_21_9 = 138
 26_1 = 140
 26_3 = 143
+26_4 = 144
 
 [SIGN_UPDATE]
 1_7_2 = 51
@@ -1928,6 +2052,7 @@ aliases = ["SOUND_EFFECT"]
 1_21_9 = 115
 26_1 = 117
 26_3 = 119
+26_4 = 120
 
 [SOUND_ENTITY]
 aliases = ["ENTITY_SOUND_EFFECT"]
@@ -1947,6 +2072,7 @@ aliases = ["ENTITY_SOUND_EFFECT"]
 1_21_9 = 114
 26_1 = 116
 26_3 = 118
+26_4 = 119
 
 [SPAWN_EXPERIENCE_ORB]
 1_7_2 = 17
@@ -1989,6 +2115,7 @@ aliases = ["CONFIGURATION_START"]
 1_21_9 = 116
 26_1 = 118
 26_3 = 120
+26_4 = 121
 
 [STOP_SOUND]
 1_13 = 76
@@ -2008,6 +2135,7 @@ aliases = ["CONFIGURATION_START"]
 1_21_9 = 117
 26_1 = 119
 26_3 = 121
+26_4 = 122
 
 [STORE_COOKIE]
 1_20_5 = 107
@@ -2016,9 +2144,11 @@ aliases = ["CONFIGURATION_START"]
 1_21_9 = 118
 26_1 = 120
 26_3 = 122
+26_4 = 123
 
 [SWING_ANIMATION]
 26_3 = 123
+26_4 = 124
 
 [SYSTEM_CHAT]
 aliases = ["SYSTEM_CHAT_MESSAGE"]
@@ -2034,6 +2164,7 @@ aliases = ["SYSTEM_CHAT_MESSAGE"]
 1_21_9 = 119
 26_1 = 121
 26_3 = 124
+26_4 = 125
 
 [TAB_LIST]
 aliases = ["PLAYER_LIST_HEADER_AND_FOOTER"]
@@ -2060,6 +2191,7 @@ aliases = ["PLAYER_LIST_HEADER_AND_FOOTER"]
 1_21_9 = 120
 26_1 = 122
 26_3 = 125
+26_4 = 126
 
 [TAG_QUERY]
 aliases = ["NBT_QUERY_RESPONSE"]
@@ -2081,6 +2213,7 @@ aliases = ["NBT_QUERY_RESPONSE"]
 1_21_9 = 121
 26_1 = 123
 26_3 = 126
+26_4 = 127
 
 [TAKE_ITEM_ENTITY]
 aliases = ["COLLECT_ITEM"]
@@ -2107,6 +2240,7 @@ aliases = ["COLLECT_ITEM"]
 1_21_9 = 122
 26_1 = 124
 26_3 = 127
+26_4 = 128
 
 [TELEPORT_ENTITY]
 1_7_2 = 24
@@ -2132,12 +2266,14 @@ aliases = ["COLLECT_ITEM"]
 1_21_9 = 123
 26_1 = 125
 26_3 = 128
+26_4 = 129
 
 [TEST_INSTANCE_BLOCK_STATUS]
 1_21_5 = 119
 1_21_9 = 124
 26_1 = 126
 26_3 = 129
+26_4 = 130
 
 [TICKING_STATE]
 1_20_3 = 110
@@ -2146,6 +2282,7 @@ aliases = ["COLLECT_ITEM"]
 1_21_9 = 125
 26_1 = 127
 26_3 = 130
+26_4 = 131
 
 [TICKING_STEP]
 1_20_3 = 111
@@ -2154,6 +2291,7 @@ aliases = ["COLLECT_ITEM"]
 1_21_9 = 126
 26_1 = 128
 26_3 = 131
+26_4 = 132
 
 [TITLE]
 1_8 = 69
@@ -2171,6 +2309,7 @@ aliases = ["COLLECT_ITEM"]
 1_21_9 = 127
 26_1 = 129
 26_3 = 132
+26_4 = 133
 
 [UNLOCK_RECIPES]
 1_12 = 48
@@ -2209,6 +2348,7 @@ aliases = ["COLLECT_ITEM"]
 1_21_9 = 128
 26_1 = 130
 26_3 = 133
+26_4 = 134
 
 [UPDATE_ATTRIBUTES]
 1_7_2 = 32
@@ -2233,6 +2373,7 @@ aliases = ["COLLECT_ITEM"]
 1_21_9 = 129
 26_1 = 131
 26_3 = 134
+26_4 = 135
 
 [UPDATE_ENABLED_FEATURES]
 1_19_3 = 103
@@ -2267,6 +2408,7 @@ aliases = ["ENTITY_EFFECT"]
 1_21_9 = 130
 26_1 = 132
 26_3 = 135
+26_4 = 136
 
 [UPDATE_RECIPES]
 aliases = ["DECLARE_RECIPES"]
@@ -2287,6 +2429,7 @@ aliases = ["DECLARE_RECIPES"]
 1_21_9 = 131
 26_1 = 133
 26_3 = 136
+26_4 = 137
 
 [UPDATE_TAGS]
 aliases = ["TAGS"]
@@ -2307,6 +2450,7 @@ aliases = ["TAGS"]
 1_21_9 = 132
 26_1 = 134
 26_3 = 137
+26_4 = 138
 
 [USE_BED]
 1_7_2 = 10
@@ -2320,6 +2464,7 @@ aliases = ["TAGS"]
 1_21_9 = 136
 26_1 = 138
 26_3 = 141
+26_4 = 142
 
 [WINDOW_CONFIRMATION]
 1_7_2 = 50

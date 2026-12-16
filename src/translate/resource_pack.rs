@@ -12,7 +12,7 @@ eras! {
         V1_7 = V_1_7_2,
         /// Result only.
         V1_10 = V_1_10,
-        /// UUID, result; same as 26.3.
+        /// UUID, result; same as 26.4.
         V1_20_3 = V_1_20_3,
     }
 }

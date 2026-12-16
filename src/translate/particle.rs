@@ -58,7 +58,7 @@ fn write_rgb_floats(color: i32, out: &mut Vec<u8>) -> Option<()> {
     Some(())
 }
 
-/// Reads one 26.3 particle and writes it for `version`.
+/// Reads one 26.4 particle and writes it for `version`.
 pub fn write_particle(
     read: &mut &[u8],
     version: JavaMinecraftVersion,

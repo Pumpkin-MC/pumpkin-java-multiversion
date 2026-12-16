@@ -8,7 +8,7 @@ use crate::remap::attribute_id_remap::remap_attribute_id_for_version;
 
 eras! {
     pub enum AttributeFormat {
-        /// Attributes by name, which core writes from the 26.3 id.
+        /// Attributes by name, which core writes from the 26.4 id.
         Names = V_1_7_2,
         /// Attributes by registry id.
         Ids = V_1_20_5,

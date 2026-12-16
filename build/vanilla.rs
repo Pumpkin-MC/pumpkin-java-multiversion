@@ -32,6 +32,7 @@ const JAR_SOURCES: &[(&str, &str)] = &[
     ("26_1", "26.1.2"),
     ("26_2", "26.2"),
     ("26_3", "26.3"),
+    ("26_4", "26.4"),
 ];
 
 /// Where extracted folders go

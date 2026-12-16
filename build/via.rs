@@ -12,11 +12,12 @@ use pumpkin_nbt::{Nbt, compound::NbtCompound, deserializer::NbtReadHelperJava};
 pub const DIRS: [&str; 2] = ["assets/viabackwards/data", "assets/viarewind/data"];
 
 /// The version the newest mapping file maps from: core's version, whose ids the server sends.
-const SOURCE: &str = "V_26_3";
+const SOURCE: &str = "V_26_4";
 
 /// One mapping file, newest first: `(file, version, protocol versions)`. The file maps the next
 /// newer version's ids to `version`'s, which every listed protocol version shares.
 const CHAIN: &[(&str, &str, &[&str])] = &[
+    ("26.4to26.3", "V_26_3", &["V_26_3"]),
     ("26.3to26.2", "V_26_2", &["V_26_2"]),
     ("26.2to26.1", "V_26_1", &["V_26_1"]),
     ("26.1to1.21.11", "V_1_21_11", &["V_1_21_11"]),

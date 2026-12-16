@@ -103,6 +103,7 @@ pub const KNOWN_VERSIONS: &[JavaMinecraftVersion] = &[
     JavaMinecraftVersion::V_26_1,
     JavaMinecraftVersion::V_26_2,
     JavaMinecraftVersion::V_26_3,
+    JavaMinecraftVersion::V_26_4,
 ];
 
 /// Where an older client expects a packet.
@@ -126,7 +127,7 @@ pub(crate) use legacy_ids;
 
 legacy_ids! {
     CConfigAddResourcePack<'_> => clientbound::config::RESOURCE_PACK_PUSH,
-    CEncryptionRequest<'_> => clientbound::login::HELLO,
+    CEncryptionRequest<'_> => clientbound::login::KEY,
     CLoginSuccess<'_> => clientbound::login::LOGIN_FINISHED,
     CEntityAnimation => clientbound::play::ANIMATE,
     // A swing was an ANIMATE animation before 26.3

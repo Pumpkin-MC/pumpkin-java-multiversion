@@ -185,7 +185,7 @@ impl LegacyArgumentType for ArgumentType {
                 Self::Long { min, max } => write_number_arg(*min, *max, write),
                 Self::Entity { flags } => write_with_flags(*flags, write),
                 Self::ScoreHolder { flags } => write_with_flags(*flags, write),
-                Self::Time { min } => {
+                Self::Time { min, .. } => {
                     if version >= JavaMinecraftVersion::V_1_19_4 {
                         write.write_i32_be(*min)
                     } else {
@@ -252,8 +252,8 @@ impl LegacyArgumentType for ArgumentType {
             Self::GameProfile => ("minecraft:game_profile", false),
             Self::BlockPos => ("minecraft:block_pos", false),
             Self::ColumnPos => ("minecraft:column_pos", false),
-            Self::Vec3 => ("minecraft:vec3", false),
-            Self::Vec2 => ("minecraft:vec2", false),
+            Self::Vec3 { .. } => ("minecraft:vec3", false),
+            Self::Vec2 { .. } => ("minecraft:vec2", false),
             Self::BlockState => ("minecraft:block_state", false),
             Self::BlockPredicate => ("minecraft:block_predicate", false),
             Self::ItemStack => ("minecraft:item_stack", false),

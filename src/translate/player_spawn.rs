@@ -105,7 +105,8 @@ mod tests {
             limited_crafting: false,
             spawn_data: PlayerSpawnData::new(
                 pumpkin_data::dimension::Dimension::OVERWORLD,
-                42,
+                // 26.4 no longer sends the hashed seed
+                0,
                 1,
                 -1,
                 false,
