@@ -190,7 +190,8 @@ struct Downloader {
 
 impl Downloader {
     fn new() -> Result<Self, BoxError> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        // reqwest uses `rustls-no-provider`, so install AWS-LC before creating clients.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let client = reqwest::blocking::Client::builder()
             .user_agent("pumpkin-java-multiversion-build")
             .build()?;
