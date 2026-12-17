@@ -1,0 +1,7 @@
+# Each packet lists the versions its id changed in; an id holds until the next listed
+# version, -1 where the packet doesn't exist. `aliases`: other names for the packet's
+# constant, such as its names before a rename.
+
+[INTENTION]
+aliases = ["HANDSHAKE", "HANDSHAKING"]
+1_7_2 = 0
