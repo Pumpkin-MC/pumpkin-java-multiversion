@@ -34,12 +34,12 @@ eras! {
         V1_21_5 = V_1_21_5,
         /// Padding dropped.
         V1_21_6 = V_1_21_6,
-        /// Fluid count per section; same as 26.3.
+        /// Fluid count per section; same as 26.4.
         V26_1 = V_26_1,
     }
 }
 
-/// 26.3 chunk for `version` (`1.7.2` - `26.2`).
+/// 26.4 chunk for `version` (`1.7.2` - `26.2`).
 pub fn chunk_from_current(mut payload: &[u8], version: JavaMinecraftVersion) -> Option<Vec<u8>> {
     let format = ChunkFormat::of(version);
     if format < ChunkFormat::V1_18 {

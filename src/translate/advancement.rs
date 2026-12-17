@@ -122,7 +122,7 @@ mod tests {
             JavaMinecraftVersion::V_1_21_11,
             JavaMinecraftVersion::V_1_21_4,
         ] {
-            // Core writes 26.3 item ids, so compare only icons whose id is unchanged.
+            // Core writes 26.4 item ids, so compare only icons whose id is unchanged.
             let same_icon: Vec<_> = all
                 .iter()
                 .copied()

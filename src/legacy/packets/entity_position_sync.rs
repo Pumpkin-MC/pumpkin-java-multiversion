@@ -1,4 +1,4 @@
-//! Pre-26.3 encodings from `pumpkin-protocol`'s `java/client/play/entity_position_sync.rs`.
+//! Pre-26.4 encodings from `pumpkin-protocol`'s `java/client/play/entity_position_sync.rs`.
 
 use crate::legacy::LegacyWrite;
 use pumpkin_protocol::VarInt;
@@ -39,6 +39,9 @@ impl LegacyWrite for CEntityPositionSync {
             }
             write.write_f32_be(self.yaw)?;
             write.write_f32_be(self.pitch)?;
+            if *version >= JavaMinecraftVersion::V_26_4 {
+                write.write_f32_be(self.head_yaw)?;
+            }
         } else {
             write.write_u8((self.yaw.rem_euclid(360.0) * 256.0 / 360.0).floor() as u8)?;
             write.write_u8((self.pitch.rem_euclid(360.0) * 256.0 / 360.0).floor() as u8)?;

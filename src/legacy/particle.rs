@@ -6,7 +6,7 @@ use pumpkin_protocol::{
     ser::{NetworkReadExt, ReadingError},
 };
 
-/// 26.3 option payload that follows a particle type id.
+/// 26.4 option payload that follows a particle type id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParticleOptionsLayout {
     None,

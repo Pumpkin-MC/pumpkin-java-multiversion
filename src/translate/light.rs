@@ -9,7 +9,7 @@ use pumpkin_protocol::{
 };
 use pumpkin_util::version::JavaMinecraftVersion;
 
-/// Reads 26.3 light data.
+/// Reads 26.4 light data.
 pub fn decode_current_light(mut light: &[u8]) -> Option<LightData> {
     let mut data = LightData::read(&mut light, &CURRENT_MC_VERSION).ok()?;
     data.trust_edges = true;
@@ -54,7 +54,7 @@ fn shift_mask_and_arrays(
     )
 }
 
-/// Shifts a 26.3 `LightData` to the 18-bit (`Y = -1..=16`) layout expected before 1.18.
+/// Shifts a 26.4 `LightData` to the 18-bit (`Y = -1..=16`) layout expected before 1.18.
 #[must_use]
 pub fn shift_light_for_legacy_height(light: &LightData, base_section: usize) -> LightData {
     let (sky_light_mask, empty_sky_light_mask, sky_light_arrays) = shift_mask_and_arrays(

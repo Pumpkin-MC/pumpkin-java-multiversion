@@ -80,7 +80,7 @@ pub fn skip_client_nbt(data: &mut &[u8], version: JavaMinecraftVersion) -> Optio
     Some(())
 }
 
-/// Splits one 26.3 network NBT (type byte + nameless root) off `data`.
+/// Splits one 26.4 network NBT (type byte + nameless root) off `data`.
 pub fn split_network_nbt<'a>(data: &mut &'a [u8]) -> Option<&'a [u8]> {
     let tag_type = *data.first()?;
     let len = 1 + payload_len(data.get(1..)?, tag_type)?;
@@ -89,7 +89,7 @@ pub fn split_network_nbt<'a>(data: &mut &'a [u8]) -> Option<&'a [u8]> {
     Some(nbt)
 }
 
-/// Writes a 26.3 network NBT for `version`.
+/// Writes a 26.4 network NBT for `version`.
 pub fn write_network_nbt(nbt: &[u8], version: JavaMinecraftVersion, out: &mut Vec<u8>) {
     let Some((&tag_type, payload)) = nbt.split_first() else {
         return;

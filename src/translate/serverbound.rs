@@ -1,4 +1,4 @@
-//! Serverbound play packets from older clients to 26.3.
+//! Serverbound play packets from older clients to 26.4.
 
 use crate::legacy::{LegacyRead, block_pos_to_current};
 use pumpkin_data::packet::CURRENT_MC_VERSION;
@@ -23,7 +23,7 @@ eras! {
         V1_7 = V_1_7_2,
         /// Sequence added.
         V1_19 = V_1_19,
-        /// Yaw and pitch added; same as 26.3.
+        /// Yaw and pitch added; same as 26.4.
         V1_21 = V_1_21,
     }
 }
@@ -56,7 +56,7 @@ eras! {
         V1_8 = V_1_8,
         /// Sneak actions also sent as the shift flag of PLAYER_INPUT.
         V1_21_2 = V_1_21_2,
-        /// Sneak actions removed; same as 26.3.
+        /// Sneak actions removed; same as 26.4.
         V1_21_6 = V_1_21_6,
     }
 }
@@ -65,7 +65,7 @@ eras! {
     enum DifficultyFormat {
         /// u8.
         V1_7 = V_1_7_2,
-        /// Var int; same as 26.3.
+        /// Var int; same as 26.4.
         V1_21_6 = V_1_21_6,
     }
 }
@@ -76,7 +76,7 @@ eras! {
         V1_7 = V_1_7_2,
         /// Sideways and forward floats, flags byte (jump 1, sneak 2).
         V1_8 = V_1_8,
-        /// Bitmask; same as 26.3.
+        /// Bitmask; same as 26.4.
         V1_21_2 = V_1_21_2,
     }
 }
@@ -85,7 +85,7 @@ eras! {
     enum MoveVehicleFormat {
         /// No on-ground flag.
         V1_7 = V_1_7_2,
-        /// Same as 26.3.
+        /// Same as 26.4.
         V1_21_4 = V_1_21_4,
     }
 }
@@ -94,7 +94,7 @@ eras! {
     enum ButtonClickFormat {
         /// u8 window, i8 button.
         V1_7 = V_1_7_2,
-        /// Var ints; same as 26.3.
+        /// Var ints; same as 26.4.
         V1_21_2 = V_1_21_2,
     }
 }
@@ -105,12 +105,12 @@ eras! {
         V1_7 = V_1_7_2,
         /// Right clicks send interact-at, then interact.
         V1_8 = V_1_8,
-        /// Attacks split into ATTACK; same as 26.3.
+        /// Attacks split into ATTACK; same as 26.4.
         V26_1 = V_26_1,
     }
 }
 
-/// INTERACT, as the 26.3 `(packet id, payload)`: attacks become ATTACK, interact-at the new
+/// INTERACT, as the 26.4 `(packet id, payload)`: attacks become ATTACK, interact-at the new
 /// INTERACT. `None` drops the plain interact that follows an interact-at.
 // TODO: spectators should send TELEPORT_TO_ENTITY instead of ATTACK
 pub fn interact_to_current(
@@ -186,7 +186,7 @@ pub fn player_command_to_current(
     }
 }
 
-/// `CLIENT_COMMAND`: drops legacy `OPEN_INVENTORY_ACHIEVEMENT` (`2` before 1.16) so 26.3 does
+/// `CLIENT_COMMAND`: drops legacy `OPEN_INVENTORY_ACHIEVEMENT` (`2` before 1.16) so 26.4 does
 /// not interpret it as `REQUEST_GAMERULE_VALUES`, and converts 1.7 `u8` action IDs.
 pub fn client_command_to_current(
     mut payload: &[u8],
@@ -266,7 +266,7 @@ pub fn use_item_on_to_current(
     Some((play::USE_ITEM_ON.current(), out))
 }
 
-/// `None` when the payload is already in the 26.3 format. Only called for clients below 26.3.
+/// `None` when the payload is already in the 26.4 format. Only called for clients below 26.4.
 /// `rotation` is the player's yaw and pitch, for packets that did not carry them yet.
 #[expect(clippy::too_many_lines)]
 pub fn play_to_current(

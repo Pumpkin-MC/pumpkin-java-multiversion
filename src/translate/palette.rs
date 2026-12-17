@@ -21,7 +21,7 @@ pub struct Container<F: Fn(u32) -> u32> {
     pub max_indirect_bits: u8,
     /// Client's global palette width.
     pub direct_bits: u8,
-    /// 26.3 id to the client's.
+    /// 26.4 id to the client's.
     pub remap: F,
 }
 
@@ -43,7 +43,7 @@ fn write_longs(out: &mut Vec<u8>, longs: &[i64], format: PaletteFormat) -> Optio
     Some(())
 }
 
-/// Rewrites one 26.3 container for the client's format. Returns the long count written.
+/// Rewrites one 26.4 container for the client's format. Returns the long count written.
 pub fn translate<F: Fn(u32) -> u32>(
     read: &mut &[u8],
     out: &mut Vec<u8>,
@@ -93,7 +93,7 @@ pub fn translate<F: Fn(u32) -> u32>(
     Some(repacked.len())
 }
 
-/// Unpacks one 26.3 container into `entries` remapped values.
+/// Unpacks one 26.4 container into `entries` remapped values.
 pub fn unpack<F: Fn(u32) -> u32>(
     read: &mut &[u8],
     entries: usize,
@@ -133,7 +133,7 @@ pub fn unpack<F: Fn(u32) -> u32>(
     Some(out)
 }
 
-/// Reads a container, expanding it to one 26.3 id per entry (no remap, nothing written).
+/// Reads a container, expanding it to one 26.4 id per entry (no remap, nothing written).
 pub fn decode(read: &mut &[u8], entries: usize, max_indirect_bits: u8) -> Option<Vec<u32>> {
     let bits = read.get_u8().ok()?;
     if bits == 0 {

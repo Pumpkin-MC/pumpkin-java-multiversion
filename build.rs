@@ -21,7 +21,7 @@ use serde_json::Value;
 const CORE_ASSETS: &str = "../Pumpkin/assets";
 
 /// The current version's folder name.
-const CURRENT: &str = "26_3";
+const CURRENT: &str = "26_4";
 
 fn datapack_dir(folder: &str) -> PathBuf {
     Path::new(vanilla::CACHE_DIR).join(folder)
@@ -46,6 +46,7 @@ fn meta_data_type_path(folder: &str) -> String {
 /// Datapack folders sent as one registry per packet (1.20.5+).
 const VERSIONS: &[&str] = &[
     "1_21", "1_21_2", "1_21_4", "1_21_5", "1_21_6", "1_21_7", "1_21_9", "1_21_11", "26_1", "26_2",
+    "26_3",
 ];
 
 /// Datapack folder sent as a single registry codec (1.20.2 - 1.20.4).
@@ -60,7 +61,7 @@ const DIMENSION_TYPE_VERSIONS: &[&str] = &["1_16_2", "1_17", "1_18"];
 /// Datapack folders whose entry order is needed to remap registry ids.
 const NAME_VERSIONS: &[&str] = &[
     "1_16", "1_16_2", "1_17", "1_18", "1_19", "1_20", "1_20_2", "1_21", "1_21_2", "1_21_4",
-    "1_21_5", "1_21_6", "1_21_7", "1_21_9", "1_21_11", "26_1", "26_2", CURRENT,
+    "1_21_5", "1_21_6", "1_21_7", "1_21_9", "1_21_11", "26_1", "26_2", "26_3", CURRENT,
 ];
 
 /// Same list as core's codegen. A version syncs the ones its datapack has.
@@ -101,6 +102,7 @@ const SYNCED_REGISTRIES: &[&str] = &[
 
 /// `assets/tracked_data` folders, newest first, and whether they use Mojang field names.
 const ENTITY_DATA_VERSIONS: &[(&str, bool)] = &[
+    ("26_3", true),
     ("26_2", true),
     ("26_1", true),
     ("1_21_11", false),
@@ -113,7 +115,7 @@ const ENTITY_DATA_VERSIONS: &[(&str, bool)] = &[
     ("1_21", false),
 ];
 
-/// Older serializer names with the same wire format, as 26.3 calls them.
+/// Older serializer names with the same wire format, as 26.4 calls them.
 const SERIALIZER_RENAMES: &[(&str, &str)] = &[
     ("integer", "int"),
     ("text_component", "component"),
@@ -223,7 +225,7 @@ fn step_fields(
     kept.iter().zip(older).map(|(n, o)| (n.id, o.id)).collect()
 }
 
-/// Per client version: serializer ids and field ids by 26.3's, 255 / -1 where the client lacks them.
+/// Per client version: serializer ids and field ids by 26.4's, 255 / -1 where the client lacks them.
 fn entity_data_tables() -> String {
     let current = load_tracked(CURRENT);
     let current_serializers = load_serializers(CURRENT);
@@ -232,7 +234,7 @@ fn entity_data_tables() -> String {
 
     let mut entities: Vec<_> = current.keys().cloned().collect();
     entities.sort();
-    // 26.3 field id to the id in the version processed last
+    // 26.4 field id to the id in the version processed last
     let mut state: HashMap<&str, Vec<Option<u8>>> = entities
         .iter()
         .map(|e| {
@@ -444,7 +446,7 @@ fn byte_literal(bytes: &[u8]) -> String {
 /// Datapack folders whose tags the translator completes.
 const TAG_VERSIONS: &[&str] = &[
     "1_20", "1_20_2", "1_21", "1_21_2", "1_21_4", "1_21_5", "1_21_6", "1_21_7", "1_21_9",
-    "1_21_11", "26_1", "26_2",
+    "1_21_11", "26_1", "26_2", "26_3",
 ];
 
 /// `(registry, tag)` to its raw values
@@ -526,7 +528,7 @@ fn resolve_tag(
     }
 }
 
-/// Per version, the tags 26.3 no longer has, with resolved entry names.
+/// Per version, the tags 26.4 no longer has, with resolved entry names.
 fn missing_tag_tables() -> String {
     let current = load_tags(CURRENT);
     assert!(!current.is_empty(), "datapack folder {CURRENT} has no tags");
