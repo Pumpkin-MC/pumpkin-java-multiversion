@@ -34,10 +34,10 @@ impl LegacyWrite for CParticle<'_> {
         }
 
         if *version >= JavaMinecraftVersion::V_1_8 {
-            write.write_bool(self.important)?;
+            write.write_bool(self.force_spawn)?;
         }
         if *version >= JavaMinecraftVersion::V_1_21_4 {
-            write.write_bool(self.force_spawn)?;
+            write.write_bool(self.important)?;
         }
 
         if *version >= JavaMinecraftVersion::V_1_15 {
@@ -54,14 +54,14 @@ impl LegacyWrite for CParticle<'_> {
         write.write_f32_be(self.offset.y)?;
         write.write_f32_be(self.offset.z)?;
 
-        write.write_f32_be(self.max_speed)?;
+        write.write_f32_be(self.max_speed.x)?;
         if *version >= JavaMinecraftVersion::V_26_3 {
             // Since 26.3 the speed is set per axis and the count is a var int, followed by the
-            // randomization type, 0 being the default one.
-            write.write_f32_be(self.max_speed)?;
-            write.write_f32_be(self.max_speed)?;
+            // randomization type.
+            write.write_f32_be(self.max_speed.y)?;
+            write.write_f32_be(self.max_speed.z)?;
             write.write_var_int(&VarInt(self.particle_count))?;
-            write.write_var_int(&VarInt(0))?;
+            write.write_var_int(&VarInt(self.randomization as i32))?;
             return Ok(());
         }
         write.write_i32_be(self.particle_count)?;
