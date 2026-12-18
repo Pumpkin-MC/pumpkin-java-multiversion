@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pumpkin_nbt::{Nbt, compound::NbtCompound, tag::NbtTag};
+use pumpkin_nbt::{Nbt, compound::NbtCompound, serializer::NbtWriteHelperJava, tag::NbtTag};
 use serde_json::Value;
 
 /// Core's assets, the source of the current version's entity metadata; the plugin is checked out
@@ -317,7 +317,7 @@ fn json_to_nbt_tag(v: &Value) -> NbtTag {
 }
 
 /// `(registry, [(entry, element)])` in core's order: sorted file names, `raw` chat type last.
-fn load_version(folder: &str) -> Vec<(&'static str, Vec<(String, NbtCompound)>)> {
+fn load_version(folder: &str) -> Vec<(&'static str, Vec<(String, NbtTag)>)> {
     let base = datapack_dir(folder).join("data/minecraft");
     let mut registries = Vec::new();
     for &reg_name in SYNCED_REGISTRIES {
@@ -336,9 +336,7 @@ fn load_version(folder: &str) -> Vec<(&'static str, Vec<(String, NbtCompound)>)>
             let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
             let content = fs::read_to_string(&path).unwrap();
             let value: Value = serde_json::from_str(&content).unwrap();
-            if let NbtTag::Compound(compound) = json_to_nbt_tag(&value) {
-                entries.push((stem, compound));
-            }
+            entries.push((stem, json_to_nbt_tag(&value)));
         }
         // Pumpkin sends raw chat messages with this type
         if reg_name == "chat_type" {
@@ -346,15 +344,28 @@ fn load_version(folder: &str) -> Vec<(&'static str, Vec<(String, NbtCompound)>)>
                 "chat": { "translation_key": "%s", "parameters": ["content"] },
                 "narration": { "translation_key": "%s says %s", "parameters": ["sender", "content"] }
             });
-            if let NbtTag::Compound(compound) = json_to_nbt_tag(&raw) {
-                entries.push(("raw".to_string(), compound));
-            }
+            entries.push(("raw".to_string(), json_to_nbt_tag(&raw)));
         }
         if !entries.is_empty() {
             registries.push((reg_name, entries));
         }
     }
     registries
+}
+
+fn into_compound(tag: NbtTag) -> NbtCompound {
+    let NbtTag::Compound(compound) = tag else {
+        panic!("expected a compound registry entry");
+    };
+    compound
+}
+
+/// `tag` as network NBT. Most registry entries are compounds, block transformers are lists.
+fn network_nbt(tag: NbtTag) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    tag.serialize(&mut NbtWriteHelperJava::new(&mut bytes))
+        .unwrap();
+    bytes
 }
 
 /// `{ "minecraft:<registry>": { type, value: [{ name, id, element }] } }`, from 1.16.2.
@@ -369,7 +380,7 @@ fn registry_codec(folder: &str) -> NbtCompound {
                 let mut e = NbtCompound::new();
                 e.put("name", NbtTag::String(format!("minecraft:{entry}").into()));
                 e.put("id", NbtTag::Int(id as i32));
-                e.put("element", NbtTag::Compound(element));
+                e.put("element", element);
                 NbtTag::Compound(e)
             })
             .collect();
@@ -387,7 +398,8 @@ fn dimension_codec(folder: &str) -> NbtCompound {
         .into_iter()
         .filter(|(reg_name, _)| *reg_name == "dimension_type")
         .flat_map(|(_, entries)| entries)
-        .map(|(entry, mut element)| {
+        .map(|(entry, element)| {
+            let mut element = into_compound(element);
             element.put("name", NbtTag::String(format!("minecraft:{entry}").into()));
             NbtTag::Compound(element)
         })
@@ -424,7 +436,7 @@ fn login_tables() -> String {
                 continue;
             }
             for (entry, element) in entries {
-                let bytes = Nbt::from(element).write();
+                let bytes = Nbt::from(into_compound(element)).write();
                 let _ = write!(out, "({entry:?}, {}),", byte_literal(&bytes));
             }
         }
@@ -602,8 +614,8 @@ fn main() {
         );
         for (reg_name, entries) in load_version(folder) {
             let _ = write!(tables, "SyncedRegistry {{ id: {reg_name:?}, entries: &[");
-            for (entry, compound) in entries {
-                let bytes = Nbt::from(compound).write_unnamed().to_vec();
+            for (entry, element) in entries {
+                let bytes = network_nbt(element);
                 let next = blobs.len();
                 let id = *blob_ids.entry(bytes.clone()).or_insert(next);
                 if id == next {
