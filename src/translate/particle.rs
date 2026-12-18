@@ -150,8 +150,8 @@ pub fn level_particles_from_current(
 ) -> Option<Vec<u8>> {
     let mut particle = Vec::new();
     write_particle(&mut payload, version, &mut particle)?;
-    let important = payload.get_bool().ok()?;
     let force_spawn = payload.get_bool().ok()?;
+    let important = payload.get_bool().ok()?;
     let position = Vector3::new(
         payload.get_f64_be().ok()?,
         payload.get_f64_be().ok()?,
