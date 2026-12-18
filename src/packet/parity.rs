@@ -47,13 +47,9 @@ const VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
 
 /// Packets whose translation is known to be wrong.
 const KNOWN_DEVIATIONS: &[&str] = &[
-    // Animation ids of 26.2 and older
-    "ANIMATE",
     // Number formats are dropped
     "SET_OBJECTIVE",
     "SET_SCORE",
-    // Sent as the ANIMATE of 26.2 and older
-    "SWING_ANIMATION",
     // Trailing properties of 26.4 are kept
     "TRANSFER",
 ];

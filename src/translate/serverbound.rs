@@ -34,6 +34,8 @@ eras! {
         V1_7 = V_1_7_2,
         /// Front flag before the lines.
         V1_20 = V_1_20,
+        /// Front flag as a var int after the lines; same as 26.4.
+        V26_3 = V_26_3,
     }
 }
 
@@ -359,7 +361,7 @@ pub fn play_to_current(
     }
 
     // ACCEPT_TELEPORTATION (only teleport_id: VarInt before 26.3)
-    if new_id == play::ACCEPT_TELEPORTATION.current() {
+    if new_id == play::ACCEPT_TELEPORTATION.current() && version < JavaMinecraftVersion::V_26_3 {
         let teleport_id = payload.get_var_int().ok()?;
         let mut out = Vec::new();
         let _ = out.write_var_int(&teleport_id);
@@ -390,7 +392,7 @@ pub fn play_to_current(
     }
 
     // SIGN_UPDATE (26.3 moved the front flag after the lines as a var int)
-    if new_id == play::SIGN_UPDATE.current() {
+    if new_id == play::SIGN_UPDATE.current() && SignFormat::of(version) < SignFormat::V26_3 {
         let mut out = Vec::new();
         if version <= JavaMinecraftVersion::V_1_7_6 {
             let x = payload.get_i32_be().ok()?;
