@@ -50,8 +50,6 @@ const KNOWN_DEVIATIONS: &[&str] = &[
     // Number formats are dropped
     "SET_OBJECTIVE",
     "SET_SCORE",
-    // Trailing properties of 26.4 are kept
-    "TRANSFER",
 ];
 
 /// Packets without a sample, and why.
