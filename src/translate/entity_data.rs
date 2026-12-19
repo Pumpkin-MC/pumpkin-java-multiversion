@@ -182,7 +182,7 @@ pub fn remove_entities_from_current(
     Some(payload.to_vec())
 }
 
-fn entity_type(entity_id: i32) -> Option<u16> {
+pub fn entity_type(entity_id: i32) -> Option<u16> {
     let types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
     types.get(&VIEWER.get())?.get(&entity_id).copied()
 }

@@ -185,7 +185,8 @@ impl LegacyWrite for CSpawnLivingEntity {
                 if let Some(metadata) = &self.metadata {
                     write.write_slice(metadata)?;
                 } else {
-                    write.write_u8(0xFF)?;
+                    // Without any entry the client throws as well, see below
+                    write.write_slice(&[0, 0, 0xFF])?;
                 }
             } else if let Some(metadata) = &self.metadata
                 && metadata.len() > 1

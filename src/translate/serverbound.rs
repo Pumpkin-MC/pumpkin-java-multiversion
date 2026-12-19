@@ -6,9 +6,8 @@ use pumpkin_protocol::{
     ClientPacket, ServerPacket, VarInt,
     java::server::play::{
         ActionType, SBlockEntityTagQuery, SChatCommandSigned, SChatMessage, SClientInformationPlay,
-        SCommandSuggestion, SInteract, SKeepAlive, SPlayerAbilities, SPlayerPosition,
-        SPlayerPositionRotation, SSetBeacon, SSetCommandBlock, SSetJigsawBlock, SSetStructureBlock,
-        SUseItemOn,
+        SInteract, SKeepAlive, SPlayerAbilities, SPlayerPosition, SPlayerPositionRotation,
+        SSetBeacon, SSetCommandBlock, SSetJigsawBlock, SSetStructureBlock, SUseItemOn,
     },
     ser::{NetworkReadExt, NetworkReadSliceExt, NetworkWriteExt},
 };
@@ -383,10 +382,6 @@ pub fn play_to_current(
         let mut out = Vec::new();
         pkt.write_packet_data(&mut out, &CURRENT_MC_VERSION).ok()?;
         return Some(out);
-    }
-
-    if new_id == play::COMMAND_SUGGESTION.current() && version < JavaMinecraftVersion::V_1_13 {
-        return reencode::<SCommandSuggestion>(&mut payload, version);
     }
 
     if new_id == play::SET_BEACON.current() && version < JavaMinecraftVersion::V_1_20_2 {

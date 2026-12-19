@@ -93,7 +93,8 @@ pub fn add_entity_from_current(
                 buf.write_u8(spawn_entity.yaw).ok()?;
                 buf.write_u8(spawn_entity.pitch).ok()?;
                 if version < JavaMinecraftVersion::V_1_15 {
-                    buf.write_u8(0xFF).ok()?;
+                    // Entity flags, as the client throws on an empty list
+                    buf.extend_from_slice(&[0, 0, 0xFF]);
                 }
             }
             return Some((id, buf));

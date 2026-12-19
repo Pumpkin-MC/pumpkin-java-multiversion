@@ -71,6 +71,7 @@ pub(crate) mod registry;
 pub(crate) mod resource_pack;
 pub(crate) mod serverbound;
 pub(crate) mod sound;
+pub(crate) mod suggestion;
 pub mod tags;
 pub(crate) mod team;
 pub(crate) mod time;

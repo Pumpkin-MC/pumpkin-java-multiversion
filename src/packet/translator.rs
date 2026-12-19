@@ -8,7 +8,7 @@ use crate::translate::{
     advancement, animation, attribute, block, chat, chat_message, chunk, commands, effect, entity,
     entity_data, explosion, game_event, inventory, light, login, menu, movement, particle,
     player_info, player_spawn, plugin_message, recipe, registry, resource_pack, serverbound, sound,
-    tags, team, time, transfer,
+    suggestion, tags, team, time, transfer,
 };
 
 type PayloadTranslator = fn(&[u8], JavaMinecraftVersion) -> Option<Vec<u8>>;
@@ -290,6 +290,12 @@ impl PacketTranslator {
         if new_id == ids::serverbound::play::USE_ITEM_ON.current() {
             return serverbound::use_item_on_to_current(raw_payload, version, rotation);
         }
+        // Dropped for chat, which core would take for a command
+        if new_id == ids::serverbound::play::COMMAND_SUGGESTION.current()
+            && version < JavaMinecraftVersion::V_1_13
+        {
+            return suggestion::request_to_current(raw_payload, version);
+        }
         if new_id == ids::serverbound::play::CUSTOM_PAYLOAD.current()
             && let Some(packet) = plugin_message::play_packet_to_current(raw_payload, version)
         {
@@ -496,6 +502,7 @@ impl PacketTranslator {
         Some(match current_id {
             id if id == play::LOGIN.current() => player_spawn::login_from_current,
             id if id == play::COMMANDS.current() => commands::commands_from_current,
+            id if id == play::COMMAND_SUGGESTIONS.current() => suggestion::suggestions_from_current,
             id if id == play::RESPAWN.current() => player_spawn::respawn_from_current,
             id if id == play::SET_DEFAULT_SPAWN_POSITION.current() => {
                 player_spawn::spawn_position_from_current
