@@ -4,6 +4,7 @@
 //! The samples are the same for both encodings, so they only use ids that did not move and values
 //! both versions can express. [`KNOWN_DEVIATIONS`] lists what is still wrong; a fix has to remove
 //! its entry. When core moves to a new version, the version it left becomes [`VERSION`].
+//! [`serverbound`] does the same for what clients send.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -41,6 +42,8 @@ use crate::{
     legacy::ids::{self, clientbound::play},
     translate::entity_data,
 };
+
+mod serverbound;
 
 /// The version core spoke before the current one.
 const VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
