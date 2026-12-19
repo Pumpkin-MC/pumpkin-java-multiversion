@@ -1,0 +1,350 @@
+# The items each version added since 1.12, by their current names; a renamed item counts from
+# the version that had it under its old name. Items not listed here are in every version since
+# 1.12. Older versions never change: a new version adds its items, a rename changes the name.
+
+1_13 = [
+    "acacia_button", "acacia_pressure_plate", "acacia_trapdoor", "acacia_wood", "birch_button",
+    "birch_pressure_plate", "birch_trapdoor", "birch_wood", "blue_ice", "brain_coral",
+    "brain_coral_block", "brain_coral_fan", "bubble_coral", "bubble_coral_block",
+    "bubble_coral_fan", "cod_bucket", "cod_spawn_egg", "conduit", "dark_oak_button",
+    "dark_oak_pressure_plate", "dark_oak_trapdoor", "dark_oak_wood", "dark_prismarine_slab",
+    "dark_prismarine_stairs", "dead_brain_coral_block", "dead_brain_coral_fan",
+    "dead_bubble_coral_block", "dead_bubble_coral_fan", "dead_fire_coral_block",
+    "dead_fire_coral_fan", "dead_horn_coral_block", "dead_horn_coral_fan",
+    "dead_tube_coral_block", "dead_tube_coral_fan", "debug_stick", "dolphin_spawn_egg",
+    "dried_kelp", "dried_kelp_block", "drowned_spawn_egg", "fire_coral", "fire_coral_block",
+    "fire_coral_fan", "heart_of_the_sea", "horn_coral", "horn_coral_block", "horn_coral_fan",
+    "jungle_button", "jungle_pressure_plate", "jungle_trapdoor", "jungle_wood", "kelp",
+    "mushroom_stem", "nautilus_shell", "oak_wood", "phantom_membrane", "phantom_spawn_egg",
+    "prismarine_brick_slab", "prismarine_brick_stairs", "prismarine_slab", "prismarine_stairs",
+    "pufferfish_bucket", "pufferfish_spawn_egg", "pumpkin", "salmon_bucket", "salmon_spawn_egg",
+    "sea_pickle", "seagrass", "shulker_box", "smooth_quartz", "smooth_red_sandstone",
+    "smooth_sandstone", "smooth_stone", "spruce_button", "spruce_pressure_plate",
+    "spruce_trapdoor", "spruce_wood", "stripped_acacia_log", "stripped_acacia_wood",
+    "stripped_birch_log", "stripped_birch_wood", "stripped_dark_oak_log",
+    "stripped_dark_oak_wood", "stripped_jungle_log", "stripped_jungle_wood", "stripped_oak_log",
+    "stripped_oak_wood", "stripped_spruce_log", "stripped_spruce_wood", "trident",
+    "tropical_fish_bucket", "tropical_fish_spawn_egg", "tube_coral", "tube_coral_block",
+    "tube_coral_fan", "turtle_egg", "turtle_helmet", "turtle_scute", "turtle_spawn_egg",
+]
+
+1_13_2 = [
+    "dead_brain_coral", "dead_bubble_coral", "dead_fire_coral", "dead_horn_coral",
+    "dead_tube_coral",
+]
+
+1_14 = [
+    "acacia_sign", "andesite_slab", "andesite_stairs", "andesite_wall", "bamboo", "barrel",
+    "bell", "birch_sign", "black_dye", "blast_furnace", "blue_dye", "brick_wall", "brown_dye",
+    "campfire", "cartography_table", "cat_spawn_egg", "composter", "cornflower",
+    "creeper_banner_pattern", "crossbow", "cut_red_sandstone_slab", "cut_sandstone_slab",
+    "dark_oak_sign", "diorite_slab", "diorite_stairs", "diorite_wall", "end_stone_brick_slab",
+    "end_stone_brick_stairs", "end_stone_brick_wall", "fletching_table",
+    "flower_banner_pattern", "fox_spawn_egg", "globe_banner_pattern", "granite_slab",
+    "granite_stairs", "granite_wall", "grindstone", "jigsaw", "jungle_sign", "lantern",
+    "leather_horse_armor", "lectern", "lily_of_the_valley", "loom", "mojang_banner_pattern",
+    "mossy_cobblestone_slab", "mossy_cobblestone_stairs", "mossy_stone_brick_slab",
+    "mossy_stone_brick_stairs", "mossy_stone_brick_wall", "nether_brick_wall",
+    "panda_spawn_egg", "pillager_spawn_egg", "polished_andesite_slab",
+    "polished_andesite_stairs", "polished_diorite_slab", "polished_diorite_stairs",
+    "polished_granite_slab", "polished_granite_stairs", "prismarine_wall", "ravager_spawn_egg",
+    "red_nether_brick_slab", "red_nether_brick_stairs", "red_nether_brick_wall",
+    "red_sandstone_wall", "sandstone_wall", "scaffolding", "skull_banner_pattern",
+    "smithing_table", "smoker", "smooth_quartz_slab", "smooth_quartz_stairs",
+    "smooth_red_sandstone_slab", "smooth_red_sandstone_stairs", "smooth_sandstone_slab",
+    "smooth_sandstone_stairs", "spruce_sign", "stone_brick_wall", "stone_slab", "stone_stairs",
+    "stonecutter", "suspicious_stew", "sweet_berries", "trader_llama_spawn_egg",
+    "wandering_trader_spawn_egg", "white_dye", "wither_rose",
+]
+
+1_15 = [
+    "bee_nest", "bee_spawn_egg", "beehive", "honey_block", "honey_bottle", "honeycomb",
+    "honeycomb_block",
+]
+
+1_16 = [
+    "ancient_debris", "basalt", "blackstone", "blackstone_slab", "blackstone_stairs",
+    "blackstone_wall", "chiseled_nether_bricks", "chiseled_polished_blackstone",
+    "cracked_nether_bricks", "cracked_polished_blackstone_bricks", "crimson_button",
+    "crimson_door", "crimson_fence", "crimson_fence_gate", "crimson_fungus", "crimson_hyphae",
+    "crimson_nylium", "crimson_planks", "crimson_pressure_plate", "crimson_roots",
+    "crimson_sign", "crimson_slab", "crimson_stairs", "crimson_stem", "crimson_trapdoor",
+    "crying_obsidian", "gilded_blackstone", "hoglin_spawn_egg", "iron_chain", "lodestone",
+    "music_disc_pigstep", "nether_gold_ore", "nether_sprouts", "netherite_axe",
+    "netherite_block", "netherite_boots", "netherite_chestplate", "netherite_helmet",
+    "netherite_hoe", "netherite_ingot", "netherite_leggings", "netherite_pickaxe",
+    "netherite_scrap", "netherite_shovel", "netherite_sword", "piglin_banner_pattern",
+    "piglin_spawn_egg", "polished_basalt", "polished_blackstone",
+    "polished_blackstone_brick_slab", "polished_blackstone_brick_stairs",
+    "polished_blackstone_brick_wall", "polished_blackstone_bricks",
+    "polished_blackstone_button", "polished_blackstone_pressure_plate",
+    "polished_blackstone_slab", "polished_blackstone_stairs", "polished_blackstone_wall",
+    "quartz_bricks", "respawn_anchor", "shroomlight", "soul_campfire", "soul_lantern",
+    "soul_soil", "soul_torch", "strider_spawn_egg", "stripped_crimson_hyphae",
+    "stripped_crimson_stem", "stripped_warped_hyphae", "stripped_warped_stem", "target",
+    "twisting_vines", "warped_button", "warped_door", "warped_fence", "warped_fence_gate",
+    "warped_fungus", "warped_fungus_on_a_stick", "warped_hyphae", "warped_nylium",
+    "warped_planks", "warped_pressure_plate", "warped_roots", "warped_sign", "warped_slab",
+    "warped_stairs", "warped_stem", "warped_trapdoor", "warped_wart_block", "weeping_vines",
+    "zoglin_spawn_egg",
+]
+
+1_16_2 = [
+    "piglin_brute_spawn_egg",
+]
+
+1_17 = [
+    "amethyst_block", "amethyst_cluster", "amethyst_shard", "axolotl_bucket",
+    "axolotl_spawn_egg", "azalea", "azalea_leaves", "big_dripleaf", "black_candle",
+    "blue_candle", "brown_candle", "budding_amethyst", "bundle", "calcite", "candle",
+    "chiseled_deepslate", "cobbled_deepslate", "cobbled_deepslate_slab",
+    "cobbled_deepslate_stairs", "cobbled_deepslate_wall", "copper_block", "copper_ingot",
+    "copper_ore", "cracked_deepslate_bricks", "cracked_deepslate_tiles", "cut_copper",
+    "cut_copper_slab", "cut_copper_stairs", "cyan_candle", "deepslate", "deepslate_brick_slab",
+    "deepslate_brick_stairs", "deepslate_brick_wall", "deepslate_bricks", "deepslate_coal_ore",
+    "deepslate_copper_ore", "deepslate_diamond_ore", "deepslate_emerald_ore",
+    "deepslate_gold_ore", "deepslate_iron_ore", "deepslate_lapis_ore", "deepslate_redstone_ore",
+    "deepslate_tile_slab", "deepslate_tile_stairs", "deepslate_tile_wall", "deepslate_tiles",
+    "dripstone_block", "exposed_copper", "exposed_cut_copper", "exposed_cut_copper_slab",
+    "exposed_cut_copper_stairs", "flowering_azalea", "flowering_azalea_leaves", "glow_berries",
+    "glow_ink_sac", "glow_item_frame", "glow_lichen", "glow_squid_spawn_egg", "goat_spawn_egg",
+    "gray_candle", "green_candle", "hanging_roots", "infested_deepslate", "large_amethyst_bud",
+    "light", "light_blue_candle", "light_gray_candle", "lightning_rod", "lime_candle",
+    "magenta_candle", "medium_amethyst_bud", "moss_block", "moss_carpet", "orange_candle",
+    "oxidized_copper", "oxidized_cut_copper", "oxidized_cut_copper_slab",
+    "oxidized_cut_copper_stairs", "pink_candle", "pointed_dripstone", "polished_deepslate",
+    "polished_deepslate_slab", "polished_deepslate_stairs", "polished_deepslate_wall",
+    "powder_snow_bucket", "purple_candle", "raw_copper", "raw_copper_block", "raw_gold",
+    "raw_gold_block", "raw_iron", "raw_iron_block", "red_candle", "rooted_dirt", "sculk_sensor",
+    "small_amethyst_bud", "small_dripleaf", "smooth_basalt", "spore_blossom", "spyglass",
+    "tinted_glass", "tuff", "waxed_copper_block", "waxed_cut_copper", "waxed_cut_copper_slab",
+    "waxed_cut_copper_stairs", "waxed_exposed_copper", "waxed_exposed_cut_copper",
+    "waxed_exposed_cut_copper_slab", "waxed_exposed_cut_copper_stairs", "waxed_oxidized_copper",
+    "waxed_oxidized_cut_copper", "waxed_oxidized_cut_copper_slab",
+    "waxed_oxidized_cut_copper_stairs", "waxed_weathered_copper", "waxed_weathered_cut_copper",
+    "waxed_weathered_cut_copper_slab", "waxed_weathered_cut_copper_stairs", "weathered_copper",
+    "weathered_cut_copper", "weathered_cut_copper_slab", "weathered_cut_copper_stairs",
+    "white_candle", "yellow_candle",
+]
+
+1_18 = [
+    "music_disc_otherside",
+]
+
+1_19 = [
+    "acacia_chest_boat", "allay_spawn_egg", "birch_chest_boat", "dark_oak_chest_boat",
+    "disc_fragment_5", "echo_shard", "frog_spawn_egg", "frogspawn", "goat_horn",
+    "jungle_chest_boat", "mangrove_boat", "mangrove_button", "mangrove_chest_boat",
+    "mangrove_door", "mangrove_fence", "mangrove_fence_gate", "mangrove_leaves", "mangrove_log",
+    "mangrove_planks", "mangrove_pressure_plate", "mangrove_propagule", "mangrove_roots",
+    "mangrove_sign", "mangrove_slab", "mangrove_stairs", "mangrove_trapdoor", "mangrove_wood",
+    "mud", "mud_brick_slab", "mud_brick_stairs", "mud_brick_wall", "mud_bricks",
+    "muddy_mangrove_roots", "music_disc_5", "oak_chest_boat", "ochre_froglight", "packed_mud",
+    "pearlescent_froglight", "recovery_compass", "reinforced_deepslate", "sculk",
+    "sculk_catalyst", "sculk_shrieker", "sculk_vein", "spruce_chest_boat",
+    "stripped_mangrove_log", "stripped_mangrove_wood", "tadpole_bucket", "tadpole_spawn_egg",
+    "verdant_froglight", "warden_spawn_egg",
+]
+
+1_19_3 = [
+    "acacia_hanging_sign", "bamboo_block", "bamboo_button", "bamboo_chest_raft", "bamboo_door",
+    "bamboo_fence", "bamboo_fence_gate", "bamboo_hanging_sign", "bamboo_mosaic",
+    "bamboo_mosaic_slab", "bamboo_mosaic_stairs", "bamboo_planks", "bamboo_pressure_plate",
+    "bamboo_raft", "bamboo_sign", "bamboo_slab", "bamboo_stairs", "bamboo_trapdoor",
+    "birch_hanging_sign", "camel_spawn_egg", "chiseled_bookshelf", "crimson_hanging_sign",
+    "dark_oak_hanging_sign", "ender_dragon_spawn_egg", "iron_golem_spawn_egg",
+    "jungle_hanging_sign", "mangrove_hanging_sign", "oak_hanging_sign", "piglin_head",
+    "snow_golem_spawn_egg", "spruce_hanging_sign", "stripped_bamboo_block",
+    "warped_hanging_sign", "wither_spawn_egg",
+]
+
+1_19_4 = [
+    "archer_pottery_sherd", "arms_up_pottery_sherd", "brush", "cherry_boat", "cherry_button",
+    "cherry_chest_boat", "cherry_door", "cherry_fence", "cherry_fence_gate",
+    "cherry_hanging_sign", "cherry_leaves", "cherry_log", "cherry_planks",
+    "cherry_pressure_plate", "cherry_sapling", "cherry_sign", "cherry_slab", "cherry_stairs",
+    "cherry_trapdoor", "cherry_wood", "coast_armor_trim_smithing_template", "decorated_pot",
+    "dune_armor_trim_smithing_template", "eye_armor_trim_smithing_template",
+    "netherite_upgrade_smithing_template", "pink_petals", "prize_pottery_sherd",
+    "rib_armor_trim_smithing_template", "sentry_armor_trim_smithing_template",
+    "skull_pottery_sherd", "sniffer_spawn_egg", "snout_armor_trim_smithing_template",
+    "spire_armor_trim_smithing_template", "stripped_cherry_log", "stripped_cherry_wood",
+    "suspicious_sand", "tide_armor_trim_smithing_template", "torchflower", "torchflower_seeds",
+    "vex_armor_trim_smithing_template", "ward_armor_trim_smithing_template",
+    "wild_armor_trim_smithing_template",
+]
+
+1_20 = [
+    "angler_pottery_sherd", "blade_pottery_sherd", "brewer_pottery_sherd", "burn_pottery_sherd",
+    "calibrated_sculk_sensor", "danger_pottery_sherd", "explorer_pottery_sherd",
+    "friend_pottery_sherd", "heart_pottery_sherd", "heartbreak_pottery_sherd",
+    "host_armor_trim_smithing_template", "howl_pottery_sherd", "miner_pottery_sherd",
+    "mourner_pottery_sherd", "music_disc_relic", "pitcher_plant", "pitcher_pod",
+    "plenty_pottery_sherd", "raiser_armor_trim_smithing_template",
+    "shaper_armor_trim_smithing_template", "sheaf_pottery_sherd", "shelter_pottery_sherd",
+    "silence_armor_trim_smithing_template", "sniffer_egg", "snort_pottery_sherd",
+    "suspicious_gravel", "wayfinder_armor_trim_smithing_template",
+]
+
+1_20_3 = [
+    "breeze_spawn_egg", "chiseled_copper", "chiseled_tuff", "chiseled_tuff_bricks",
+    "copper_bulb", "copper_door", "copper_grate", "copper_trapdoor", "crafter",
+    "exposed_chiseled_copper", "exposed_copper_bulb", "exposed_copper_door",
+    "exposed_copper_grate", "exposed_copper_trapdoor", "oxidized_chiseled_copper",
+    "oxidized_copper_bulb", "oxidized_copper_door", "oxidized_copper_grate",
+    "oxidized_copper_trapdoor", "polished_tuff", "polished_tuff_slab", "polished_tuff_stairs",
+    "polished_tuff_wall", "trial_key", "trial_spawner", "tuff_brick_slab", "tuff_brick_stairs",
+    "tuff_brick_wall", "tuff_bricks", "tuff_slab", "tuff_stairs", "tuff_wall",
+    "waxed_chiseled_copper", "waxed_copper_bulb", "waxed_copper_door", "waxed_copper_grate",
+    "waxed_copper_trapdoor", "waxed_exposed_chiseled_copper", "waxed_exposed_copper_bulb",
+    "waxed_exposed_copper_door", "waxed_exposed_copper_grate", "waxed_exposed_copper_trapdoor",
+    "waxed_oxidized_chiseled_copper", "waxed_oxidized_copper_bulb",
+    "waxed_oxidized_copper_door", "waxed_oxidized_copper_grate",
+    "waxed_oxidized_copper_trapdoor", "waxed_weathered_chiseled_copper",
+    "waxed_weathered_copper_bulb", "waxed_weathered_copper_door",
+    "waxed_weathered_copper_grate", "waxed_weathered_copper_trapdoor",
+    "weathered_chiseled_copper", "weathered_copper_bulb", "weathered_copper_door",
+    "weathered_copper_grate", "weathered_copper_trapdoor",
+]
+
+1_20_5 = [
+    "armadillo_scute", "armadillo_spawn_egg", "bogged_spawn_egg",
+    "bolt_armor_trim_smithing_template", "breeze_rod", "flow_armor_trim_smithing_template",
+    "flow_banner_pattern", "flow_pottery_sherd", "guster_banner_pattern",
+    "guster_pottery_sherd", "heavy_core", "mace", "ominous_bottle", "ominous_trial_key",
+    "scrape_pottery_sherd", "vault", "wind_charge", "wolf_armor",
+]
+
+1_21 = [
+    "music_disc_creator", "music_disc_creator_music_box", "music_disc_precipice",
+]
+
+1_21_2 = [
+    "black_bundle", "blue_bundle", "bordure_indented_banner_pattern", "brown_bundle",
+    "creaking_heart", "creaking_spawn_egg", "cyan_bundle", "field_masoned_banner_pattern",
+    "gray_bundle", "green_bundle", "light_blue_bundle", "light_gray_bundle", "lime_bundle",
+    "magenta_bundle", "orange_bundle", "pale_hanging_moss", "pale_moss_block",
+    "pale_moss_carpet", "pale_oak_boat", "pale_oak_button", "pale_oak_chest_boat",
+    "pale_oak_door", "pale_oak_fence", "pale_oak_fence_gate", "pale_oak_hanging_sign",
+    "pale_oak_leaves", "pale_oak_log", "pale_oak_planks", "pale_oak_pressure_plate",
+    "pale_oak_sapling", "pale_oak_sign", "pale_oak_slab", "pale_oak_stairs",
+    "pale_oak_trapdoor", "pale_oak_wood", "pink_bundle", "purple_bundle", "red_bundle",
+    "stripped_pale_oak_log", "stripped_pale_oak_wood", "white_bundle", "yellow_bundle",
+]
+
+1_21_4 = [
+    "chiseled_resin_bricks", "closed_eyeblossom", "open_eyeblossom", "resin_block",
+    "resin_brick", "resin_brick_slab", "resin_brick_stairs", "resin_brick_wall", "resin_bricks",
+    "resin_clump",
+]
+
+1_21_5 = [
+    "blue_egg", "brown_egg", "bush", "cactus_flower", "firefly_bush", "leaf_litter",
+    "short_dry_grass", "tall_dry_grass", "test_block", "test_instance_block", "wildflowers",
+]
+
+1_21_6 = [
+    "black_harness", "blue_harness", "brown_harness", "cyan_harness", "dried_ghast",
+    "gray_harness", "green_harness", "happy_ghast_spawn_egg", "light_blue_harness",
+    "light_gray_harness", "lime_harness", "magenta_harness", "music_disc_tears",
+    "orange_harness", "pink_harness", "purple_harness", "red_harness", "white_harness",
+    "yellow_harness",
+]
+
+1_21_7 = [
+    "music_disc_lava_chicken",
+]
+
+1_21_9 = [
+    "acacia_shelf", "bamboo_shelf", "birch_shelf", "cherry_shelf", "copper_axe", "copper_bars",
+    "copper_boots", "copper_chain", "copper_chest", "copper_chestplate",
+    "copper_golem_spawn_egg", "copper_golem_statue", "copper_helmet", "copper_hoe",
+    "copper_horse_armor", "copper_lantern", "copper_leggings", "copper_nugget",
+    "copper_pickaxe", "copper_shovel", "copper_sword", "copper_torch", "crimson_shelf",
+    "dark_oak_shelf", "exposed_copper_bars", "exposed_copper_chain", "exposed_copper_chest",
+    "exposed_copper_golem_statue", "exposed_copper_lantern", "exposed_lightning_rod",
+    "jungle_shelf", "mangrove_shelf", "oak_shelf", "oxidized_copper_bars",
+    "oxidized_copper_chain", "oxidized_copper_chest", "oxidized_copper_golem_statue",
+    "oxidized_copper_lantern", "oxidized_lightning_rod", "pale_oak_shelf", "spruce_shelf",
+    "warped_shelf", "waxed_copper_bars", "waxed_copper_chain", "waxed_copper_chest",
+    "waxed_copper_golem_statue", "waxed_copper_lantern", "waxed_exposed_copper_bars",
+    "waxed_exposed_copper_chain", "waxed_exposed_copper_chest",
+    "waxed_exposed_copper_golem_statue", "waxed_exposed_copper_lantern",
+    "waxed_exposed_lightning_rod", "waxed_lightning_rod", "waxed_oxidized_copper_bars",
+    "waxed_oxidized_copper_chain", "waxed_oxidized_copper_chest",
+    "waxed_oxidized_copper_golem_statue", "waxed_oxidized_copper_lantern",
+    "waxed_oxidized_lightning_rod", "waxed_weathered_copper_bars",
+    "waxed_weathered_copper_chain", "waxed_weathered_copper_chest",
+    "waxed_weathered_copper_golem_statue", "waxed_weathered_copper_lantern",
+    "waxed_weathered_lightning_rod", "weathered_copper_bars", "weathered_copper_chain",
+    "weathered_copper_chest", "weathered_copper_golem_statue", "weathered_copper_lantern",
+    "weathered_lightning_rod",
+]
+
+1_21_11 = [
+    "camel_husk_spawn_egg", "copper_nautilus_armor", "copper_spear", "diamond_nautilus_armor",
+    "diamond_spear", "golden_nautilus_armor", "golden_spear", "iron_nautilus_armor",
+    "iron_spear", "nautilus_spawn_egg", "netherite_horse_armor", "netherite_nautilus_armor",
+    "netherite_spear", "parched_spawn_egg", "stone_spear", "wooden_spear",
+    "zombie_nautilus_spawn_egg",
+]
+
+26_1 = [
+    "golden_dandelion",
+]
+
+26_2 = [
+    "chiseled_cinnabar", "chiseled_sulfur", "cinnabar", "cinnabar_brick_slab",
+    "cinnabar_brick_stairs", "cinnabar_brick_wall", "cinnabar_bricks", "cinnabar_slab",
+    "cinnabar_stairs", "cinnabar_wall", "music_disc_bounce", "polished_cinnabar",
+    "polished_cinnabar_slab", "polished_cinnabar_stairs", "polished_cinnabar_wall",
+    "polished_sulfur", "polished_sulfur_slab", "polished_sulfur_stairs", "polished_sulfur_wall",
+    "potent_sulfur", "sulfur", "sulfur_brick_slab", "sulfur_brick_stairs", "sulfur_brick_wall",
+    "sulfur_bricks", "sulfur_cube_bucket", "sulfur_cube_spawn_egg", "sulfur_slab",
+    "sulfur_spike", "sulfur_stairs", "sulfur_wall",
+]
+
+26_3 = [
+    "abandoned_camp_map", "black_concrete_slab", "black_concrete_stairs", "black_cushion",
+    "black_wool_slab", "black_wool_stairs", "blue_concrete_slab", "blue_concrete_stairs",
+    "blue_cushion", "blue_wool_slab", "blue_wool_stairs", "brown_concrete_slab",
+    "brown_concrete_stairs", "brown_cushion", "brown_wool_slab", "brown_wool_stairs",
+    "buried_ancient_city_map", "buried_mineshaft_map", "buried_treasure_map",
+    "buried_trial_chambers_map", "cyan_concrete_slab", "cyan_concrete_stairs", "cyan_cushion",
+    "cyan_wool_slab", "cyan_wool_stairs", "desert_pyramid_map", "desert_village_map",
+    "gray_concrete_slab", "gray_concrete_stairs", "gray_cushion", "gray_wool_slab",
+    "gray_wool_stairs", "green_concrete_slab", "green_concrete_stairs", "green_cushion",
+    "green_wool_slab", "green_wool_stairs", "jungle_pyramid_map", "light_blue_concrete_slab",
+    "light_blue_concrete_stairs", "light_blue_cushion", "light_blue_wool_slab",
+    "light_blue_wool_stairs", "light_gray_concrete_slab", "light_gray_concrete_stairs",
+    "light_gray_cushion", "light_gray_wool_slab", "light_gray_wool_stairs",
+    "lime_concrete_slab", "lime_concrete_stairs", "lime_cushion", "lime_wool_slab",
+    "lime_wool_stairs", "magenta_concrete_slab", "magenta_concrete_stairs", "magenta_cushion",
+    "magenta_wool_slab", "magenta_wool_stairs", "ocean_monument_map", "orange_concrete_slab",
+    "orange_concrete_stairs", "orange_cushion", "orange_poplar_leaves", "orange_wool_slab",
+    "orange_wool_stairs", "pink_concrete_slab", "pink_concrete_stairs", "pink_cushion",
+    "pink_wool_slab", "pink_wool_stairs", "plains_village_map", "poplar_boat", "poplar_button",
+    "poplar_chest_boat", "poplar_door", "poplar_fence", "poplar_fence_gate",
+    "poplar_hanging_sign", "poplar_log", "poplar_planks", "poplar_pressure_plate",
+    "poplar_sapling", "poplar_shelf", "poplar_sign", "poplar_slab", "poplar_stairs",
+    "poplar_trapdoor", "poplar_wood", "purple_concrete_slab", "purple_concrete_stairs",
+    "purple_cushion", "purple_wool_slab", "purple_wool_stairs", "red_concrete_slab",
+    "red_concrete_stairs", "red_cushion", "red_poplar_leaves", "red_shrub", "red_wool_slab",
+    "red_wool_stairs", "savanna_village_map", "shelf_mushroom", "snowy_village_map",
+    "straw_bed", "stripped_poplar_log", "stripped_poplar_wood", "swamp_hut_map",
+    "taiga_village_map", "warm_ocean_ruins_map", "white_concrete_slab", "white_concrete_stairs",
+    "white_cushion", "white_wool_slab", "white_wool_stairs", "woodland_mansion_map",
+    "yellow_concrete_slab", "yellow_concrete_stairs", "yellow_cushion", "yellow_poplar_leaves",
+    "yellow_wool_slab", "yellow_wool_stairs",
+]
+
+26_4 = [
+    "brittle_ice", "calcite_pillar", "calcite_slab", "calcite_stairs", "calcite_wall",
+    "chiseled_packed_ice", "chiseled_soulshale", "frostbite_spawn_egg", "ice_ball",
+    "ice_crystal", "icicle", "music_disc_flurry", "packed_ice_brick_slab",
+    "packed_ice_brick_stairs", "packed_ice_brick_wall", "packed_ice_bricks", "polished_calcite",
+    "polished_calcite_brick_slab", "polished_calcite_brick_stairs",
+    "polished_calcite_brick_wall", "polished_calcite_bricks", "polished_calcite_slab",
+    "polished_calcite_stairs", "polished_calcite_wall", "snow_brick_slab", "snow_brick_stairs",
+    "snow_brick_wall", "snow_bricks",
+]
