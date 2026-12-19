@@ -25,8 +25,12 @@ eras! {
         V1_16_2 = V_1_16_2,
         V1_17 = V_1_17,
         V1_18 = V_1_18,
+        V1_18_2 = V_1_18_2,
         V1_19 = V_1_19,
-        V1_20 = V_1_19_4,
+        /// Until 1.19.3.
+        V1_19_1 = V_1_19_1,
+        V1_19_4 = V_1_19_4,
+        V1_20 = V_1_20,
         /// Configuration state; one registry codec packet.
         V1_20_2 = V_1_20_2,
         /// One packet per registry.
@@ -57,9 +61,16 @@ enum Synced {
 fn synced_for(version: JavaMinecraftVersion) -> Option<Synced> {
     use DatapackVersion as D;
     Some(match DatapackVersion::of(version) {
-        D::V1_7 | D::V1_16 | D::V1_16_2 | D::V1_17 | D::V1_18 | D::V1_19 | D::V1_20 => {
-            return None;
-        }
+        D::V1_7
+        | D::V1_16
+        | D::V1_16_2
+        | D::V1_17
+        | D::V1_18
+        | D::V1_18_2
+        | D::V1_19
+        | D::V1_19_1
+        | D::V1_19_4
+        | D::V1_20 => return None,
         D::V1_20_2 => Synced::Codec(CODEC_1_20_2),
         D::V1_21 => Synced::Registries(REGISTRIES_1_21),
         D::V1_21_2 => Synced::Registries(REGISTRIES_1_21_2),
@@ -85,7 +96,10 @@ pub fn login_codec(version: JavaMinecraftVersion) -> Option<&'static [u8]> {
         D::V1_16_2 => LOGIN_CODEC_1_16_2,
         D::V1_17 => LOGIN_CODEC_1_17,
         D::V1_18 => LOGIN_CODEC_1_18,
+        D::V1_18_2 => LOGIN_CODEC_1_18_2,
         D::V1_19 => LOGIN_CODEC_1_19,
+        D::V1_19_1 => LOGIN_CODEC_1_19_1,
+        D::V1_19_4 => LOGIN_CODEC_1_19_4,
         D::V1_20 => LOGIN_CODEC_1_20,
         _ => return None,
     })
@@ -109,6 +123,7 @@ pub fn dimension_type_nbt(version: JavaMinecraftVersion, dimension: &str) -> Opt
         D::V1_16_2 => DIMENSION_TYPES_1_16_2,
         D::V1_17 => DIMENSION_TYPES_1_17,
         D::V1_18 => DIMENSION_TYPES_1_18,
+        D::V1_18_2 => DIMENSION_TYPES_1_18_2,
         _ => return None,
     };
     let name = dimension.strip_prefix("minecraft:").unwrap_or(dimension);
@@ -127,7 +142,10 @@ fn names_for(version: JavaMinecraftVersion) -> Option<Names> {
         D::V1_16_2 => NAMES_1_16_2,
         D::V1_17 => NAMES_1_17,
         D::V1_18 => NAMES_1_18,
+        D::V1_18_2 => NAMES_1_18_2,
         D::V1_19 => NAMES_1_19,
+        D::V1_19_1 => NAMES_1_19_1,
+        D::V1_19_4 => NAMES_1_19_4,
         D::V1_20 => NAMES_1_20,
         D::V1_20_2 => NAMES_1_20_2,
         D::V1_21 => NAMES_1_21,
@@ -202,13 +220,11 @@ pub fn missing_tags(
     version: JavaMinecraftVersion,
 ) -> &'static [(&'static str, &'static str, &'static [&'static str])] {
     if version < JavaMinecraftVersion::V_1_20 {
-        return MISSING_TAGS_1_20;
-    }
-    if version == JavaMinecraftVersion::V_1_20 {
-        return MISSING_TAGS_1_20_2;
+        return MISSING_TAGS_1_19_4;
     }
     use DatapackVersion as D;
     match DatapackVersion::of(version) {
+        D::V1_20 => MISSING_TAGS_1_20,
         D::V1_20_2 => MISSING_TAGS_1_20_2,
         D::V1_21 => MISSING_TAGS_1_21,
         D::V1_21_2 => MISSING_TAGS_1_21_2,
@@ -362,7 +378,7 @@ mod tests {
         let Some(NbtTag::List(values)) = biomes.get("value") else {
             panic!("no biome list");
         };
-        let (_, names) = NAMES_1_18
+        let (_, names) = NAMES_1_18_2
             .iter()
             .find(|(id, _)| *id == "worldgen/biome")
             .unwrap();
@@ -378,6 +394,86 @@ mod tests {
             );
         }
         assert!(codec.get_compound("minecraft:chat_type").is_none());
+    }
+
+    /// The element of `registry`'s entry `name` in `version`'s login codec.
+    fn login_entry(
+        version: JavaMinecraftVersion,
+        registry: &str,
+        name: &str,
+    ) -> Option<pumpkin_nbt::compound::NbtCompound> {
+        use pumpkin_nbt::tag::NbtTag;
+
+        let codec = read_named(login_codec(version).unwrap());
+        let Some(NbtTag::List(entries)) = codec.get_compound(registry)?.get("value").cloned()
+        else {
+            panic!("no entry list");
+        };
+        entries.into_iter().find_map(|entry| match entry {
+            NbtTag::Compound(entry) if entry.get_string("name") == Some(name) => {
+                entry.get_compound("element").cloned()
+            }
+            _ => None,
+        })
+    }
+
+    /// The client looks up every damage type it knows and cannot load a world without one.
+    #[test]
+    fn login_codec_1_20_has_its_new_damage_types() {
+        for name in ["minecraft:outside_border", "minecraft:generic_kill"] {
+            let entry = |version| login_entry(version, "minecraft:damage_type", name);
+            assert!(entry(JavaMinecraftVersion::V_1_20).is_some(), "{name}");
+            assert!(entry(JavaMinecraftVersion::V_1_19_4).is_none(), "{name}");
+        }
+    }
+
+    /// 1.19 nests the decoration and the later versions do not.
+    #[test]
+    fn login_codec_chat_types_changed_in_1_19_1() {
+        let chat = |version| {
+            login_entry(version, "minecraft:chat_type", "minecraft:chat")
+                .unwrap()
+                .get_compound("chat")
+                .unwrap()
+                .clone()
+        };
+        assert!(
+            chat(JavaMinecraftVersion::V_1_19)
+                .get("decoration")
+                .is_some()
+        );
+        for version in [
+            JavaMinecraftVersion::V_1_19_1,
+            JavaMinecraftVersion::V_1_19_3,
+            JavaMinecraftVersion::V_1_19_4,
+        ] {
+            assert!(
+                chat(version).get("translation_key").is_some(),
+                "{version:?}"
+            );
+        }
+    }
+
+    /// A tag with `#` since 1.18.2, a plain id before.
+    #[test]
+    fn infiniburn_is_a_plain_id_before_1_18_2() {
+        for (version, expected) in [
+            (
+                JavaMinecraftVersion::V_1_17,
+                "minecraft:infiniburn_overworld",
+            ),
+            (
+                JavaMinecraftVersion::V_1_18,
+                "minecraft:infiniburn_overworld",
+            ),
+            (
+                JavaMinecraftVersion::V_1_18_2,
+                "#minecraft:infiniburn_overworld",
+            ),
+        ] {
+            let nbt = read_named(dimension_type_nbt(version, "minecraft:overworld").unwrap());
+            assert_eq!(nbt.get_string("infiniburn"), Some(expected), "{version:?}");
+        }
     }
 
     #[test]

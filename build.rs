@@ -53,15 +53,18 @@ const VERSIONS: &[&str] = &[
 const CODEC_VERSION: &str = "1_20_2";
 
 /// Datapack folders whose registry codec is part of the login packet (1.16 - 1.20.1).
-const LOGIN_CODEC_VERSIONS: &[&str] = &["1_16", "1_16_2", "1_17", "1_18", "1_19", "1_20"];
+const LOGIN_CODEC_VERSIONS: &[&str] = &[
+    "1_16", "1_16_2", "1_17", "1_18", "1_18_2", "1_19", "1_19_1", "1_19_4", "1_20",
+];
 
 /// Datapack folders whose login and respawn packets carry the dimension type (1.16.2 - 1.18.2).
-const DIMENSION_TYPE_VERSIONS: &[&str] = &["1_16_2", "1_17", "1_18"];
+const DIMENSION_TYPE_VERSIONS: &[&str] = &["1_16_2", "1_17", "1_18", "1_18_2"];
 
 /// Datapack folders whose entry order is needed to remap registry ids.
 const NAME_VERSIONS: &[&str] = &[
-    "1_16", "1_16_2", "1_17", "1_18", "1_19", "1_20", "1_20_2", "1_21", "1_21_2", "1_21_4",
-    "1_21_5", "1_21_6", "1_21_7", "1_21_9", "1_21_11", "26_1", "26_2", "26_3", CURRENT,
+    "1_16", "1_16_2", "1_17", "1_18", "1_18_2", "1_19", "1_19_1", "1_19_4", "1_20", "1_20_2",
+    "1_21", "1_21_2", "1_21_4", "1_21_5", "1_21_6", "1_21_7", "1_21_9", "1_21_11", "26_1", "26_2",
+    "26_3", CURRENT,
 ];
 
 /// Same list as core's codegen. A version syncs the ones its datapack has.
@@ -457,7 +460,7 @@ fn byte_literal(bytes: &[u8]) -> String {
 
 /// Datapack folders whose tags the translator completes.
 const TAG_VERSIONS: &[&str] = &[
-    "1_20", "1_20_2", "1_21", "1_21_2", "1_21_4", "1_21_5", "1_21_6", "1_21_7", "1_21_9",
+    "1_19_4", "1_20", "1_20_2", "1_21", "1_21_2", "1_21_4", "1_21_5", "1_21_6", "1_21_7", "1_21_9",
     "1_21_11", "26_1", "26_2", "26_3",
 ];
 

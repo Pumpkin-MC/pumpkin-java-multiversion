@@ -19,7 +19,8 @@ const JAVA_ENV: &str = "PUMPKIN_JAVA";
 
 /// Datapack folder and the server jar it comes from
 const JAR_SOURCES: &[(&str, &str)] = &[
-    ("1_20", "1.19.4"),
+    ("1_19_4", "1.19.4"),
+    ("1_20", "1.20.1"),
     ("1_20_2", "1.20.4"),
     ("1_21", "1.21.1"),
     ("1_21_2", "1.21.3"),
@@ -43,8 +44,10 @@ pub const CACHE_DIR: &str = "assets/datapacks";
 const GENERATOR_SOURCES: &[(&str, &str)] = &[
     ("1_16_2", "1.16.2"),
     ("1_17", "1.17.1"),
-    ("1_18", "1.18.2"),
+    ("1_18", "1.18.1"),
+    ("1_18_2", "1.18.2"),
     ("1_19", "1.19"),
+    ("1_19_1", "1.19.2"),
 ];
 
 type DimensionTypeStep = (&'static str, &'static str, fn(&mut Map<String, Value>));
@@ -57,7 +60,7 @@ const DIMENSION_TYPE_STEPS: &[DimensionTypeStep] = &[
 ];
 
 /// Stamp of the generated folders. Rebuilt together: dimension types derive across folders.
-const GENERATED_STAMP: &str = "reports 1.16.2 1.17.1 1.18.2 1.19";
+const GENERATED_STAMP: &str = "reports 1.16.2 1.17.1 1.18.1 1.18.2 1.19 1.19.2";
 
 /// Biome fields only the server reads (`Biome.NETWORK_CODEC` leaves them out). Last three: before
 /// 1.18.
@@ -420,13 +423,8 @@ fn derive_dimension_types(
     Ok(())
 }
 
-/// 1.17: `infiniburn` a tag id without `#`, world from 0 to 256.
+/// 1.17: world from 0 to 256.
 fn dimension_type_1_17(map: &mut Map<String, Value>) {
-    if let Some(Value::String(infiniburn)) = map.get_mut("infiniburn")
-        && let Some(id) = infiniburn.strip_prefix('#')
-    {
-        *infiniburn = id.to_owned();
-    }
     map.insert("min_y".to_owned(), 0.into());
     map.insert("height".to_owned(), 256.into());
     if map

@@ -121,9 +121,9 @@ mod tests {
         assert_eq!(ChunkFormat::of(V::V_1_21_4), ChunkFormat::V1_18);
         assert_eq!(ChunkFormat::of(V::V_1_21_11), ChunkFormat::V1_21_6);
         assert_eq!(ChunkFormat::of(V::V_26_4), ChunkFormat::V26_1);
-        // Eras may start mid-release: 1.19.4 already uses the 1.20 datapack
-        assert_eq!(DatapackVersion::of(V::V_1_19_3), DatapackVersion::V1_19);
-        assert_eq!(DatapackVersion::of(V::V_1_19_4), DatapackVersion::V1_20);
+        // Eras may span releases: 1.19.3 still has the registries of 1.19.1
+        assert_eq!(DatapackVersion::of(V::V_1_19_3), DatapackVersion::V1_19_1);
+        assert_eq!(DatapackVersion::of(V::V_1_19_4), DatapackVersion::V1_19_4);
         assert_eq!(DatapackVersion::of(V::Unknown), DatapackVersion::V26_4);
     }
 }
