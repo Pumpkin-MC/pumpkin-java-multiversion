@@ -3,10 +3,8 @@
 //! [`samples`] writes each packet in the client's layout, translates it and compares the result
 //! with the packet core reads from that layout, so core decides what stands in for missing fields.
 //! A sample marked `since` starts at the first version core writes correctly.
-//! [`older_layouts`] has client bytes and results written out for layouts before that. Stacks
-//! before 1.21.5 are tested in `translate::inventory`.
-//!
-//! Not checked: `EDIT_BOOK` before 1.17.1, whose pages core does not read.
+//! [`older_layouts`] has client bytes and results written out for layouts before that.
+//! Every packet a version can send must be compared, except for [`UNCHECKED`].
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -46,15 +44,27 @@ const KNOWN_DEVIATIONS: &[(&str, JavaMinecraftVersion, JavaMinecraftVersion)] = 
         ("CHAT_COMMAND_SIGNED", V::V_1_21, V::V_1_21_4),
         // No id, and fields core does not expect
         ("COMMAND_SUGGESTION", V::V_1_7_2, V::V_1_12_2),
-        // A recipe name, read as a display id
-        ("PLACE_RECIPE", V::V_1_13, V::V_1_21),
+        // A recipe name (before 1.13 the client's own id), read as a display id
+        ("PLACE_RECIPE", V::V_1_12, V::V_1_21),
         ("RECIPE_BOOK_SEEN_RECIPE", V::V_1_16_2, V::V_1_21),
         // Effects are -1 instead of absent
         ("SET_BEACON", V::V_1_13, V::V_1_18_2),
+        // The item is looked up by id, the table has id * 16 + damage
+        ("SET_CREATIVE_MODE_SLOT", V::V_1_7_2, V::V_1_12_2),
         // The priorities are missing, before 1.16 also the target and joint
         ("SET_JIGSAW_BLOCK", V::V_1_14, V::V_1_20_2),
     ]
 };
+
+/// Packets no sample covers, with the first and last version, and why.
+const UNCHECKED: &[(ids::PacketId, JavaMinecraftVersion, JavaMinecraftVersion)] = &[
+    // The whole book as a stack; core reads no pages from it
+    (
+        play::EDIT_BOOK,
+        JavaMinecraftVersion::V_1_13,
+        JavaMinecraftVersion::V_1_17,
+    ),
+];
 
 const SIGNATURE: [u8; 256] = [7; 256];
 
@@ -74,7 +84,8 @@ fn encode(packet: &impl ClientPacket, version: JavaMinecraftVersion) -> Vec<u8> 
 /// Collects what every sample turned into.
 #[derive(Default)]
 struct Report {
-    sampled: BTreeSet<i32>,
+    /// Version and client id of every comparison.
+    compared: BTreeSet<(JavaMinecraftVersion, i32)>,
     deviations: BTreeMap<(&'static str, JavaMinecraftVersion), String>,
 }
 
@@ -90,7 +101,6 @@ impl Report {
     {
         let id = id.current();
         assert_eq!(P::to_id(CURRENT_MC_VERSION), id, "{name}: wrong struct");
-        self.sampled.insert(id);
 
         for &version in KNOWN_VERSIONS {
             if version < since || version == CURRENT_MC_VERSION {
@@ -146,6 +156,7 @@ impl Report {
         client: &[u8],
         expected: Option<(i32, Vec<u8>)>,
     ) {
+        self.compared.insert((version, client_id));
         // Core reads a missing rotation as zero
         let actual =
             PacketTranslator::translate_incoming_packet(client_id, client, version, || (0.0, 0.0));
@@ -173,6 +184,19 @@ macro_rules! samples {
 /// Stone, without components.
 fn hash() -> OptionalItemStackHash {
     OptionalItemStackHash::read(&mut [1, 1, 5, 0, 0].as_slice()).unwrap()
+}
+
+fn click() -> SClickSlot {
+    SClickSlot {
+        sync_id: VarInt(3),
+        revision: VarInt(300),
+        slot: 36,
+        button: 1,
+        mode: SlotActionType::Swap,
+        length_of_array: VarInt(2),
+        array_of_changed_slots: vec![(36, hash()), (5, OptionalItemStackHash(None))],
+        carried_item: hash(),
+    }
 }
 
 fn player_action(status: Status) -> SPlayerAction {
@@ -263,16 +287,7 @@ fn samples(report: &mut Report) {
         CONTAINER_BUTTON_CLICK => SContainerButtonClick {
             window_id: VarInt(3), button_id: VarInt(2),
         };
-        CONTAINER_CLICK since V_1_21_5 => SClickSlot {
-            sync_id: VarInt(3),
-            revision: VarInt(300),
-            slot: 36,
-            button: 1,
-            mode: SlotActionType::Swap,
-            length_of_array: VarInt(2),
-            array_of_changed_slots: vec![(36, hash()), (5, OptionalItemStackHash(None))],
-            carried_item: hash(),
-        };
+        CONTAINER_CLICK since V_1_21_5 => click();
         CONTAINER_CLOSE => SCloseContainer { window_id: VarInt(3) };
         CONTAINER_SLOT_STATE_CHANGED => SContainerSlotStateChanged {
             slot_id: VarInt(4), container_id: VarInt(3), new_state: true,
@@ -455,24 +470,29 @@ fn older_layouts(report: &mut Report) {
         );
     }
 
-    report.check_older(
-        "CHAT",
-        play::CHAT,
-        V::V_1_7_2..V::V_1_19,
-        b"\x05hello",
-        Some(encode(
-            &SChatMessage {
-                message: "hello",
-                timestamp: 0,
-                salt: 0,
-                signature: None,
-                message_count: VarInt(0),
-                acknowledged: &[0; 3],
-                checksum: 0,
-            },
-            CURRENT_MC_VERSION,
-        )),
+    // Signatures from before 1.19.3 mean nothing to core, so only the message is kept
+    let chat = encode(
+        &SChatMessage {
+            message: "hello",
+            timestamp: 0,
+            salt: 0,
+            signature: None,
+            message_count: VarInt(0),
+            acknowledged: &[0; 3],
+            checksum: 0,
+        },
+        CURRENT_MC_VERSION,
     );
+    // Timestamp, salt, signature, not previewed
+    let signed = [b"\x05hello".as_slice(), &[1; 16], &[2, 7, 7, 0]].concat();
+    for (versions, client) in [
+        (V::V_1_7_2..V::V_1_19, b"\x05hello".to_vec()),
+        (V::V_1_19..V::V_1_19_1, signed.clone()),
+        // No seen messages, no last received one
+        (V::V_1_19_1..V::V_1_19_3, [&signed[..], &[0, 0]].concat()),
+    ] {
+        report.check_older("CHAT", play::CHAT, versions, &client, Some(chat.clone()));
+    }
     // No seen messages, no last received one
     report.check_older(
         "CHAT_ACK",
@@ -523,13 +543,14 @@ fn older_layouts(report: &mut Report) {
     );
 
     // Recipes have no names for core, so there is nothing to place or mark
-    report.check_older(
-        "PLACE_RECIPE",
-        play::PLACE_RECIPE,
-        V::V_1_13..V::V_1_21_2,
-        b"\x03\x0fminecraft:stick\x01",
-        None,
-    );
+    for (versions, client) in [
+        // Action number, no items to return or place
+        (V::V_1_12..V::V_1_12_1, &[3, 0, 5, 0, 0, 0, 0][..]),
+        (V::V_1_12_1..V::V_1_13, &[3, 9, 1]),
+        (V::V_1_13..V::V_1_21_2, b"\x03\x0fminecraft:stick\x01"),
+    ] {
+        report.check_older("PLACE_RECIPE", play::PLACE_RECIPE, versions, client, None);
+    }
     report.check_older(
         "RECIPE_BOOK_SEEN_RECIPE",
         play::RECIPE_BOOK_SEEN_RECIPE,
@@ -573,10 +594,94 @@ fn older_layouts(report: &mut Report) {
     );
 }
 
+/// Five stone in the stack layouts before 1.21.5, without NBT or components.
+const STONE_1_7: &[u8] = &[0, 1, 5, 0, 0, 0xff, 0xff];
+const STONE_1_8: &[u8] = &[0, 1, 5, 0, 0, 0];
+const STONE_1_13: &[u8] = &[0, 1, 5, 0];
+const STONE_1_13_2: &[u8] = &[1, 1, 5, 0];
+const STONE_1_20_5: &[u8] = &[5, 1, 0, 0];
+
+/// Inventory packets with stacks from before 1.21.5.
+fn older_stacks(report: &mut Report) {
+    use JavaMinecraftVersion as V;
+
+    let creative = encode(&SSetCreativeSlot::new(36, stack()), CURRENT_MC_VERSION);
+    for (versions, stone) in [
+        (V::V_1_7_2..V::V_1_8, STONE_1_7),
+        (V::V_1_8..V::V_1_13, STONE_1_8),
+        (V::V_1_13..V::V_1_13_2, STONE_1_13),
+        (V::V_1_13_2..V::V_1_20_5, STONE_1_13_2),
+    ] {
+        report.check_older(
+            "SET_CREATIVE_MODE_SLOT",
+            play::SET_CREATIVE_MODE_SLOT,
+            versions,
+            &[&[0, 36], stone].concat(),
+            Some(creative.clone()),
+        );
+    }
+
+    // An unknown state id makes core resend the container, so the clicked item is not needed
+    let unsynced = encode(
+        &SClickSlot {
+            revision: VarInt(-1),
+            length_of_array: VarInt(0),
+            array_of_changed_slots: Vec::new(),
+            carried_item: OptionalItemStackHash(None),
+            ..click()
+        },
+        CURRENT_MC_VERSION,
+    );
+    for (versions, stone) in [
+        (V::V_1_7_2..V::V_1_8, STONE_1_7),
+        (V::V_1_8..V::V_1_13, STONE_1_8),
+        (V::V_1_13..V::V_1_13_2, STONE_1_13),
+        (V::V_1_13_2..V::V_1_17, STONE_1_13_2),
+    ] {
+        // Container, slot, button, action number, mode
+        let client = [&[3, 0, 36, 1, 0, 9, 2], stone].concat();
+        report.check_older(
+            "CONTAINER_CLICK",
+            play::CONTAINER_CLICK,
+            versions,
+            &client,
+            Some(unsynced.clone()),
+        );
+    }
+    for (versions, state_id, revision, stone) in [
+        (V::V_1_17..V::V_1_17_1, &[][..], -1, STONE_1_13_2),
+        (V::V_1_17_1..V::V_1_20_5, &[0xac, 2], 300, STONE_1_13_2),
+        (V::V_1_20_5..V::V_1_21_5, &[0xac, 2], 300, STONE_1_20_5),
+    ] {
+        // Slot, button, mode, then stone in slot 36, nothing in slot 5 and stone carried
+        let client = [
+            &[3],
+            state_id,
+            &[0, 36, 1, 2, 2, 0, 36],
+            stone,
+            &[0, 5, 0],
+            stone,
+        ]
+        .concat();
+        let expected = SClickSlot {
+            revision: VarInt(revision),
+            ..click()
+        };
+        report.check_older(
+            "CONTAINER_CLICK",
+            play::CONTAINER_CLICK,
+            versions,
+            &client,
+            Some(encode(&expected, CURRENT_MC_VERSION)),
+        );
+    }
+}
+
 fn run() -> Report {
     let mut report = Report::default();
     samples(&mut report);
     older_layouts(&mut report);
+    older_stacks(&mut report);
     report
 }
 
@@ -608,10 +713,32 @@ fn every_play_packet_reaches_core() {
 }
 
 #[test]
-fn every_play_packet_has_a_sample() {
-    let sampled = run().sampled;
-    let missing: Vec<i32> = (0..256)
-        .filter(|&id| client_id(id, CURRENT_MC_VERSION).is_some() && !sampled.contains(&id))
-        .collect();
-    assert!(missing.is_empty(), "ids without a sample: {missing:?}");
+fn every_play_packet_is_compared_in_every_version() {
+    let compared = run().compared;
+    let mut missing = Vec::new();
+    let mut stale = Vec::new();
+    for &version in KNOWN_VERSIONS {
+        if version == CURRENT_MC_VERSION {
+            continue;
+        }
+        for client_id in 0..256 {
+            let Some(id) = ids::serverbound_to_current(ConnectionState::Play, client_id, version)
+            else {
+                continue;
+            };
+            let unchecked = UNCHECKED.iter().any(|(packet, first, last)| {
+                packet.current() == id && (*first..=*last).contains(&version)
+            });
+            match (compared.contains(&(version, client_id)), unchecked) {
+                (false, false) => missing.push(format!("{version}: {client_id} ({id})")),
+                (true, true) => stale.push(format!("{version}: {client_id} ({id})")),
+                _ => {}
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "client (current) ids without a sample: {missing:#?}"
+    );
+    assert!(stale.is_empty(), "remove from UNCHECKED: {stale:#?}");
 }
