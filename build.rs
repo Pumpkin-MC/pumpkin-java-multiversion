@@ -1,6 +1,8 @@
 //! Per-version synced registries from `assets/datapacks`, as network NBT, and the id remaps from
 //! the Via mappings.
 
+#[path = "build/older_blocks.rs"]
+mod older_blocks;
 #[path = "build/packet_ids.rs"]
 mod packet_ids;
 #[path = "build/vanilla.rs"]
@@ -661,6 +663,7 @@ fn missing_tag_tables() -> String {
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build/vanilla.rs");
+    println!("cargo:rerun-if-changed=build/older_blocks.rs");
     println!("cargo:rerun-if-changed=build/via.rs");
     println!("cargo:rerun-if-changed={}", via::ITEM_VERSIONS);
     for dir in via::DIRS {

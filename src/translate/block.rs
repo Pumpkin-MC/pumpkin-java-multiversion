@@ -146,3 +146,123 @@ pub fn section_blocks_update_from_current(
     }
     Some(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use pumpkin_data::{Block, BlockStateId, item::Item};
+
+    use crate::remap::item_id_remap::{remap_item_id_for_version, remap_item_id_from_version};
+
+    use super::*;
+
+    /// Whether a version before 1.13 has the block.
+    fn has_block(id: u32, version: JavaMinecraftVersion) -> bool {
+        use JavaMinecraftVersion as V;
+        match version {
+            _ if version < V::V_1_8 => matches!(id, 0..=164 | 170..=175),
+            _ if version < V::V_1_9 => id <= 197,
+            _ if version < V::V_1_10 => matches!(id, 0..=212 | 255),
+            _ if version < V::V_1_11 => matches!(id, 0..=217 | 255),
+            _ if version < V::V_1_12 => matches!(id, 0..=234 | 255),
+            _ => matches!(id, 0..=252 | 255),
+        }
+    }
+
+    fn has_item(id: u32, version: JavaMinecraftVersion) -> bool {
+        use JavaMinecraftVersion as V;
+        if id < 256 {
+            return has_block(id, version);
+        }
+        // Records
+        if id >= 2256 {
+            return id <= 2267;
+        }
+        match version {
+            _ if version < V::V_1_8 => matches!(id, 256..=408 | 417..=422),
+            _ if version < V::V_1_9 => matches!(id, 256..=425 | 427..=431),
+            _ if version < V::V_1_11 => id <= 448,
+            _ if version < V::V_1_12 => id <= 452,
+            _ => id <= 453,
+        }
+    }
+
+    fn before_1_13() -> impl Iterator<Item = JavaMinecraftVersion> {
+        crate::legacy::KNOWN_VERSIONS
+            .iter()
+            .copied()
+            .filter(|version| *version < JavaMinecraftVersion::V_1_13)
+    }
+
+    /// Clients show blocks they lack as air, and players fall through them.
+    #[test]
+    fn older_clients_have_every_block_and_item() {
+        for version in before_1_13() {
+            for state in (0..u16::MAX).map_while(BlockStateId::new) {
+                let client = remap_state(u32::from(state.as_u16()), version);
+                assert!(
+                    has_block(client >> 4, version),
+                    "{version} {}: {}",
+                    Block::from_state_id(state).name,
+                    client >> 4
+                );
+            }
+            for item in (0..).map_while(Item::from_id) {
+                let client = u32::from(remap_item_id_for_version(item.id, version));
+                assert!(
+                    has_item(client >> 4, version),
+                    "{version} {}: {}",
+                    item.registry_key,
+                    client >> 4
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn new_blocks_have_a_replacement() {
+        use JavaMinecraftVersion as V;
+        for (block, version, id, metadata) in [
+            (&Block::DIRT_PATH, V::V_1_9, 208, 0),
+            (&Block::DIRT_PATH, V::V_1_8, 3, 1),
+            (&Block::DIRT_PATH, V::V_1_7_6, 3, 1),
+            (&Block::RED_CONCRETE, V::V_1_12_2, 251, 14),
+            (&Block::RED_CONCRETE, V::V_1_11, 159, 14),
+            (&Block::MAGMA_BLOCK, V::V_1_9_3, 87, 0),
+            (&Block::SLIME_BLOCK, V::V_1_8, 165, 0),
+            (&Block::SLIME_BLOCK, V::V_1_7_6, 95, 5),
+        ] {
+            let state = u32::from(block.default_state.id.as_u16());
+            assert_eq!(
+                remap_state(state, version),
+                id << 4 | metadata,
+                "{} {version}",
+                block.name
+            );
+        }
+    }
+
+    /// A replacement must not change the item it stands in for.
+    #[test]
+    fn replacements_stay_themselves_on_the_way_back() {
+        for version in before_1_13() {
+            for item in [
+                &Item::RED_TERRACOTTA,
+                &Item::WHITE_WOOL,
+                &Item::OAK_FENCE,
+                &Item::QUARTZ,
+                &Item::NETHERRACK,
+                &Item::COARSE_DIRT,
+                &Item::ARROW,
+                &Item::POTION,
+            ] {
+                let client = remap_item_id_for_version(item.id, version);
+                assert_eq!(
+                    remap_item_id_from_version(client, version),
+                    item.id,
+                    "{version} {}",
+                    item.registry_key
+                );
+            }
+        }
+    }
+}

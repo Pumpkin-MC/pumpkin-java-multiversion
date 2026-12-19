@@ -393,10 +393,13 @@ mod tests {
             for version in [V::V_1_8, V::V_1_12_2] {
                 assert_eq!(written(&stack, version), [high, low, 5, 0, damage, 0]);
             }
-            assert_eq!(
-                written(&stack, V::V_1_7_6),
-                [high, low, 5, 0, damage, 0xFF, 0xFF]
-            );
+            // 1.7 has no granite
+            if item.id != Item::GRANITE.id {
+                assert_eq!(
+                    written(&stack, V::V_1_7_6),
+                    [high, low, 5, 0, damage, 0xFF, 0xFF]
+                );
+            }
             assert_eq!(
                 damaged_item_id_to_current(id, i16::from(damage), V::V_1_12_2),
                 item.id,

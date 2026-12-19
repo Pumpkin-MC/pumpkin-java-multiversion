@@ -2,11 +2,13 @@
 //!
 //! Each mapping file maps one version's ids to the next older version's. Chained from the current
 //! version down, they give a table from the current version's ids to every older version's.
+//! [`older_blocks`] fills in the steps below 1.12, which Via has no block and item tables for.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::fs;
 
+use super::older_blocks;
 use pumpkin_nbt::{Nbt, compound::NbtCompound, deserializer::NbtReadHelperJava};
 
 /// The mapping folders, searched in order.
@@ -331,7 +333,14 @@ impl Mappings {
                 if is_item && step < before_flattening {
                     items.check(step, table);
                 }
-                let known = |id| !is_item || items.has(id, step);
+                // Below 1.12 an item is only known if it did not get a replacement since
+                let kept = |id: usize| {
+                    step <= before_flattening
+                        || tables[before_flattening]
+                            .as_ref()
+                            .is_none_or(|flattened| flattened[id] == table[id])
+                };
+                let known = |id| !is_item || items.has(id, step) && kept(id);
                 let back = match rule {
                     Reverse::Best => reverse(table, size as usize, known),
                     Reverse::Unambiguous => reverse_unambiguous(table, size as usize),
@@ -357,8 +366,11 @@ impl Mappings {
     /// The current version's ids to each older version's, `None` where no step changed any.
     fn chained(&self, remap: &Remap) -> Vec<Option<Vec<u32>>> {
         let mut composed: Option<Vec<u32>> = None;
+        let is_item = remap.section == "items";
+        let packed = is_item || remap.section == "blockstates";
         self.steps(remap.section)
-            .map(|step| {
+            .zip(CHAIN)
+            .map(|(step, (_, version, _))| {
                 if let Some(step) = step {
                     let step = step.values(remap);
                     composed = Some(match composed.take() {
@@ -372,6 +384,11 @@ impl Mappings {
                             })
                             .collect(),
                     });
+                }
+                if packed && let Some(composed) = &mut composed {
+                    for id in composed {
+                        *id = older_blocks::downgrade(*id, version, is_item);
+                    }
                 }
                 composed.clone()
             })
