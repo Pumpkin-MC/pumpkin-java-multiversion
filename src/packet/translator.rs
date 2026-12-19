@@ -275,6 +275,9 @@ impl PacketTranslator {
         }
 
         let new_id = Self::translate_serverbound_packet_id(packet_id, version)?;
+        if serverbound::has_no_counterpart(new_id, version) {
+            return None;
+        }
         if new_id == ids::serverbound::play::INTERACT.current() {
             return serverbound::interact_to_current(raw_payload, version);
         }
