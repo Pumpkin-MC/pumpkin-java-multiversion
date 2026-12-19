@@ -12,13 +12,15 @@ use pumpkin_protocol::{
 };
 use pumpkin_util::version::JavaMinecraftVersion;
 
+use crate::legacy::text;
 use crate::remap::{
     data_component_type_id_remap::remap_data_component_type_id_for_version,
     item_id_remap::{remap_item_id_for_version, remap_item_id_from_version},
 };
-use crate::translate::nbt::write_no_nbt;
+use crate::translate::nbt::write_item_nbt;
 
 pub mod component;
+pub mod name;
 
 /// The spawn egg of every entity before 1.13.
 const SPAWN_EGG: u16 = 383;
@@ -111,15 +113,13 @@ pub fn write_item_for_version(
         ItemFormat::V1_7 | ItemFormat::V1_13 => {
             write.write_i16_be(item_id as i16)?;
             write.write_i8(stack.item_count as i8)?;
-            // TAG_End: no NBT
-            write.write_u8(0)
+            write_nbt(stack, version, write)
         }
         ItemFormat::V1_13_2 => {
             write.write_bool(true)?;
             write.write_var_int(&VarInt::from(item_id))?;
             write.write_i8(stack.item_count as i8)?;
-            // TAG_End: no NBT
-            write.write_u8(0)
+            write_nbt(stack, version, write)
         }
         ItemFormat::V1_20_5 => write_patched(stack, item_id, version, write),
     }
@@ -138,8 +138,17 @@ fn write_damaged(
     write.write_i16_be(id as i16)?;
     write.write_i8(stack.item_count as i8)?;
     write.write_i16_be(damage as i16)?;
-    write_no_nbt(version, write);
-    Ok(())
+    write_nbt(stack, version, write)
+}
+
+/// The item NBT before 1.20.5.
+// TODO: only name and lore; enchantments, wear, colors, contents and the like are missing
+fn write_nbt(
+    stack: &ItemStack,
+    version: JavaMinecraftVersion,
+    write: &mut Vec<u8>,
+) -> Result<(), WritingError> {
+    write_item_nbt(name::display_nbt(stack, version), version, write).map_err(WritingError::IoError)
 }
 
 /// `ItemFormat::V1_20_5`: count, id, component patch.
@@ -185,6 +194,15 @@ fn write_patch(
             added_out.extend_from_slice(&payload);
             added += 1;
         }
+    }
+    let has_name = |(id, _): &(DataComponent, _)| *id == DataComponent::ItemName;
+    if !stack.patch.iter().any(has_name)
+        && let Some(name) = name::substituted_name(stack.item, version)
+        && let Some(client_id) = component_id_for_version(DataComponent::ItemName.to_id(), version)
+    {
+        added_out.write_var_int(&VarInt(client_id))?;
+        added_out.extend_from_slice(&text::encode(&name, &version));
+        added += 1;
     }
     let removed: Vec<_> = stack
         .patch
@@ -282,7 +300,10 @@ fn write_nested_item(
 
 #[cfg(test)]
 mod tests {
-    use pumpkin_data::{data_component_impl::TooltipDisplayImpl, item::Item};
+    use pumpkin_data::{
+        data_component_impl::{ItemNameImpl, TooltipDisplayImpl},
+        item::Item,
+    };
 
     use super::*;
 
@@ -296,6 +317,24 @@ mod tests {
 
     fn client_component(id: DataComponent, version: JavaMinecraftVersion) -> i32 {
         component_id_for_version(id.to_id(), version).unwrap()
+    }
+
+    #[test]
+    fn substituted_items_carry_their_name_as_a_component() {
+        let version = JavaMinecraftVersion::V_1_21_7;
+        let axe = &Item::COPPER_AXE;
+        let mut stack = ItemStack::new(1, axe);
+        let name = client_component(DataComponent::ItemName, version);
+        let mut expected = var_ints(&[1, client_item(axe, version), 1, 0, name]);
+        let shown = name::substituted_name(axe, version).unwrap();
+        expected.extend_from_slice(&text::encode(&shown, &version));
+        assert_eq!(written(&stack, version), expected);
+
+        // A name of its own comes first
+        stack.set_data_component(ItemNameImpl { name: "Axe".into() });
+        let copper = "Copper Axe".as_bytes();
+        let out = written(&stack, version);
+        assert!(!out.windows(copper.len()).any(|bytes| bytes == copper));
     }
 
     fn client_item(item: &Item, version: JavaMinecraftVersion) -> i32 {
@@ -347,7 +386,6 @@ mod tests {
             (&Item::DIAMOND_PICKAXE, 278, 0),
             (&Item::LAPIS_LAZULI, 351, 4),
             (&Item::CREEPER_HEAD, 397, 4),
-            (&Item::PIG_SPAWN_EGG, 383, 0),
             (&Item::MUSIC_DISC_WAIT, 2267, 0),
         ] {
             let [high, low] = u16::to_be_bytes(id);
@@ -359,14 +397,18 @@ mod tests {
                 written(&stack, V::V_1_7_6),
                 [high, low, 5, 0, damage, 0xFF, 0xFF]
             );
-            if id != SPAWN_EGG {
-                assert_eq!(
-                    damaged_item_id_to_current(id, i16::from(damage), V::V_1_12_2),
-                    item.id,
-                    "{id}:{damage}"
-                );
-            }
+            assert_eq!(
+                damaged_item_id_to_current(id, i16::from(damage), V::V_1_12_2),
+                item.id,
+                "{id}:{damage}"
+            );
         }
+        // One item for every egg, so the name tells them apart
+        let egg = written(&ItemStack::new(5, &Item::PIG_SPAWN_EGG), V::V_1_12_2);
+        let [high, low] = SPAWN_EGG.to_be_bytes();
+        assert_eq!(egg[..5], [high, low, 5, 0, 0]);
+        let name = "§rPig Spawn Egg".as_bytes();
+        assert!(egg.windows(name.len()).any(|bytes| bytes == name));
         assert_eq!(
             written(&ItemStack::new(0, &Item::AIR), V::V_1_12_2),
             [0xFF, 0xFF]

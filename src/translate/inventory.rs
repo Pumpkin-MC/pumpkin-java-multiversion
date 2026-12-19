@@ -22,7 +22,7 @@ use crate::remap::{
 use crate::translate::{
     item::{
         CustomModelDataFormat, ItemFormat, NestedItemFormat, component, damaged_item_id_to_current,
-        write_item_for_version,
+        name::substituted_item, write_item_for_version,
     },
     nbt::skip_client_nbt,
 };
@@ -143,8 +143,9 @@ fn read_legacy_item(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<C
                 return Some(ClientItem::Empty);
             }
             let id = u16::try_from(read.get_var_int().ok()?.0).ok()?;
-            patch_to_current(read, version, false, &mut Vec::new())?;
-            (remap_item_id_from_version(id, version), count)
+            let mut id = remap_item_id_from_version(id, version);
+            patch_to_current(read, version, false, &mut id, &mut Vec::new())?;
+            (id, count)
         }
     };
     if count <= 0 {
@@ -394,14 +395,9 @@ fn component_id_to_current(
     Some((mapped != 0 || id == 0).then_some(VarInt(mapped as i32)))
 }
 
-fn write_item_id_to_current(
-    read: &mut &[u8],
-    version: JavaMinecraftVersion,
-    out: &mut Vec<u8>,
-) -> Option<()> {
+fn item_id_to_current(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<u16> {
     let id = read.get_var_int().ok()?.0;
-    let id = remap_item_id_from_version(u16::try_from(id).ok()?, version);
-    out.write_var_int(&VarInt(i32::from(id))).ok()
+    Some(remap_item_id_from_version(u16::try_from(id).ok()?, version))
 }
 
 /// A client component, as 26.4 knows it.
@@ -476,11 +472,12 @@ impl Tooltip {
 }
 
 /// A client's component patch as 26.3's. Only `top_level` stacks carry component lengths in 26.3,
-/// and from the client since 1.21.5.
+/// and from the client since 1.21.5. `item` becomes the one the client got another item for.
 fn patch_to_current(
     read: &mut &[u8],
     version: JavaMinecraftVersion,
     top_level: bool,
+    item: &mut u16,
     out: &mut Vec<u8>,
 ) -> Option<()> {
     let delimited = top_level && ClientItemFormat::of(version) == ClientItemFormat::V1_21_5;
@@ -504,6 +501,12 @@ fn patch_to_current(
             ClientComponent::Current(id) => {
                 let mut out = Vec::new();
                 component_payload_to_current(id, payload, version, &mut out, &mut tooltip)?;
+                if id == DataComponent::ItemName
+                    && let Some(original) = substituted_item(*item, &out, version)
+                {
+                    *item = original;
+                    continue;
+                }
                 components.push((id, out));
             }
             ClientComponent::HideTooltip => tooltip.hide = true,
@@ -563,8 +566,12 @@ fn untrusted_item_to_current(
     if count.0 <= 0 {
         return Some(());
     }
-    write_item_id_to_current(read, version, out)?;
-    patch_to_current(read, version, true, out)
+    let mut id = item_id_to_current(read, version)?;
+    let mut patch = Vec::new();
+    patch_to_current(read, version, true, &mut id, &mut patch)?;
+    out.write_var_int(&VarInt(i32::from(id))).ok()?;
+    out.extend_from_slice(&patch);
+    Some(())
 }
 
 /// Copies a payload already in the 26.4 format, measured by the core's decoder.
@@ -729,13 +736,17 @@ fn nested_item_to_current(
     } else {
         None
     };
-    write_item_id_to_current(read, version, out)?;
+    let mut id = item_id_to_current(read, version)?;
     let count = match count {
         Some(count) => count,
         None => read.get_var_int().ok()?,
     };
+    let mut patch = Vec::new();
+    patch_to_current(read, version, false, &mut id, &mut patch)?;
+    out.write_var_int(&VarInt(i32::from(id))).ok()?;
     out.write_var_int(&count).ok()?;
-    patch_to_current(read, version, false, out)
+    out.extend_from_slice(&patch);
+    Some(())
 }
 
 /// An optional hashed stack, as 26.4's ids.
@@ -749,7 +760,8 @@ fn hashed_item_to_current(
     if !present {
         return Some(());
     }
-    write_item_id_to_current(read, version, out)?;
+    let id = item_id_to_current(read, version)?;
+    out.write_var_int(&VarInt(i32::from(id))).ok()?;
     out.write_var_int(&read.get_var_int().ok()?).ok()?;
     let mut added = Vec::new();
     for _ in 0..read.get_var_int().ok()?.0 {
@@ -917,6 +929,32 @@ mod tests {
             read.get_var_int().unwrap(),
             VarInt(i32::from(Item::DIRT.id))
         );
+    }
+
+    #[test]
+    fn creative_slot_restores_a_substituted_item() {
+        use crate::translate::item::write_item_for_version;
+
+        let version = JavaMinecraftVersion::V_1_21_7;
+        let mut stack = Vec::new();
+        write_item_for_version(&ItemStack::new(1, &Item::COPPER_AXE), version, &mut stack).unwrap();
+        // Clients prefix the one component with its length: count, id, added and removed first
+        let (head, component) = stack.split_at(5);
+        let mut client = vec![0, 36];
+        client.extend_from_slice(head);
+        client.extend_from_slice(&component[..1]);
+        client
+            .write_var_int(&VarInt(component.len() as i32 - 1))
+            .unwrap();
+        client.extend_from_slice(&component[1..]);
+
+        let out = creative_slot_to_current(&client, version).unwrap();
+        let mut expected = vec![0, 36, 1];
+        expected
+            .write_var_int(&VarInt(i32::from(Item::COPPER_AXE.id)))
+            .unwrap();
+        expected.extend([0, 0]);
+        assert_eq!(out, expected);
     }
 
     #[test]

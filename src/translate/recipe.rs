@@ -332,8 +332,15 @@ mod tests {
             3 => {
                 assert!(read.get_var_int().unwrap().0 > 0);
                 read.get_var_int().unwrap();
+                let added = read.get_var_int().unwrap().0;
                 assert_eq!(read.get_var_int().unwrap().0, 0);
-                assert_eq!(read.get_var_int().unwrap().0, 0);
+                // At most the name of an item 1.21.11 lacks
+                assert!(added <= 1);
+                if added == 1 {
+                    read.get_var_int().unwrap();
+                    let version = JavaMinecraftVersion::V_1_21_11;
+                    read.get_component(&version).unwrap();
+                }
             }
             4 => {
                 read.get_str_borrowed().unwrap();

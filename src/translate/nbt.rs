@@ -1,5 +1,9 @@
 //! Network NBT: copied as bytes, with a named root before 1.20.2.
 
+use std::io::Write;
+
+use flate2::{Compression, write::GzEncoder};
+use pumpkin_nbt::{Nbt, compound::NbtCompound};
 use pumpkin_util::version::JavaMinecraftVersion;
 
 eras! {
@@ -80,15 +84,32 @@ pub fn skip_client_nbt(data: &mut &[u8], version: JavaMinecraftVersion) -> Optio
     Some(())
 }
 
-/// Writes the missing NBT of an item before 1.20.5.
-pub fn write_no_nbt(version: JavaMinecraftVersion, out: &mut Vec<u8>) {
-    if NbtRoot::of(version) == NbtRoot::Gzipped {
-        // Length -1
-        out.extend_from_slice(&[0xFF, 0xFF]);
-    } else {
-        // TAG_End
-        out.push(0);
+/// Writes the NBT of an item before 1.20.5.
+pub fn write_item_nbt(
+    nbt: Option<NbtCompound>,
+    version: JavaMinecraftVersion,
+    out: &mut Vec<u8>,
+) -> std::io::Result<()> {
+    let gzipped = NbtRoot::of(version) == NbtRoot::Gzipped;
+    let Some(nbt) = nbt else {
+        // A length of -1, or TAG_End
+        out.extend_from_slice(if gzipped { &[0xFF, 0xFF] } else { &[0] });
+        return Ok(());
+    };
+    let nbt = Nbt::from(nbt).write_unnamed();
+    if !gzipped {
+        write_network_nbt(&nbt, version, out);
+        return Ok(());
     }
+    let mut named = Vec::new();
+    write_network_nbt(&nbt, version, &mut named);
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(&named)?;
+    let compressed = encoder.finish()?;
+    let len = i16::try_from(compressed.len()).map_err(std::io::Error::other)?;
+    out.extend_from_slice(&len.to_be_bytes());
+    out.extend_from_slice(&compressed);
+    Ok(())
 }
 
 /// Splits one 26.4 network NBT (type byte + nameless root) off `data`.
@@ -114,7 +135,7 @@ pub fn write_network_nbt(nbt: &[u8], version: JavaMinecraftVersion, out: &mut Ve
 
 #[cfg(test)]
 mod tests {
-    use pumpkin_nbt::{Nbt, compound::NbtCompound, tag::NbtTag};
+    use pumpkin_nbt::tag::NbtTag;
 
     use super::*;
 
