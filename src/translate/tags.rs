@@ -89,7 +89,9 @@ enum IdMap {
     EntityType,
     /// Synced registry, by entry name.
     ByName(Vec<Option<u32>>),
-    // TODO: fluid, game event, potion and point of interest ids are not remapped yet
+    /// 26.4 has no flowing fluids.
+    Fluid,
+    // TODO: game event, potion and point of interest ids are not remapped yet
     Unchanged,
 }
 
@@ -99,6 +101,7 @@ impl IdMap {
             RegistryKey::Block => Self::Block(BlockIds::new(version)),
             RegistryKey::Item => Self::Item,
             RegistryKey::EntityType => Self::EntityType,
+            RegistryKey::Fluid if version < JavaMinecraftVersion::V_26_4 => Self::Fluid,
             _ => id_remap_or_drop(key.identifier_string(), version)
                 .map_or(Self::Unchanged, Self::ByName),
         }
@@ -128,10 +131,52 @@ impl IdMap {
             }
             Self::EntityType => Some(u32::from(remap_entity_id_for_version(id as u16, version))),
             Self::ByName(table) => table.get(id as usize).copied().flatten(),
+            Self::Fluid => match id {
+                WATER => Some(OLD_WATER),
+                LAVA => Some(OLD_LAVA),
+                _ => Some(id),
+            },
             Self::Unchanged => Some(id),
         }
     }
+
+    /// The client's entries for `id` in `tag`.
+    fn entries(
+        &self,
+        tag: &str,
+        id: u32,
+        version: JavaMinecraftVersion,
+    ) -> impl Iterator<Item = u32> {
+        let flowing = match (self, id) {
+            (Self::Fluid, WATER) => Some(OLD_FLOWING_WATER),
+            (Self::Fluid, LAVA) => Some(OLD_FLOWING_LAVA),
+            _ => None,
+        };
+        self.get(id, version)
+            .into_iter()
+            .chain(flowing.filter(|_| !SOURCE_FLUID_TAGS.contains(&tag)))
+    }
 }
+
+/// 26.4's fluid ids.
+const WATER: u32 = 1;
+const LAVA: u32 = 2;
+
+/// Fluid ids before 26.4, when a flowing fluid was its own entry.
+const OLD_FLOWING_WATER: u32 = 1;
+const OLD_WATER: u32 = 2;
+const OLD_FLOWING_LAVA: u32 = 3;
+const OLD_LAVA: u32 = 4;
+
+/// Fluid tags that had no flowing fluids before 26.4.
+const SOURCE_FLUID_TAGS: &[&str] = &[
+    "minecraft:axolotl_tries_to_find",
+    "minecraft:bubble_column_can_occupy",
+    "minecraft:dolphin_tries_to_find",
+    "minecraft:frog_tries_to_find_land_near",
+    "minecraft:supports_frogspawn",
+    "minecraft:supports_lily_pad",
+];
 
 const NON_FLAMMABLE_WOOD_BLOCKS: &[&str] = &[
     "warped_stem",
@@ -259,7 +304,7 @@ pub fn update_tags_from_current(
         for (tag, entries) in tags {
             let entries: Vec<_> = entries
                 .into_iter()
-                .filter_map(|id| ids.get(id, version))
+                .flat_map(|id| ids.entries(tag, id, version))
                 .collect();
             body.write_string(tag).ok()?;
             body.write_list(&entries, |out, &id| out.write_var_int(&VarInt(id as i32)))
@@ -402,6 +447,34 @@ mod tests {
             }
         }
         assert!(payload.is_empty());
+    }
+
+    /// 26.4's lava has the id of older clients' water.
+    #[test]
+    fn fluid_tags_get_the_flowing_fluids_back() {
+        for version in [
+            JavaMinecraftVersion::V_1_13,
+            JavaMinecraftVersion::V_1_20,
+            JavaMinecraftVersion::V_1_21_4,
+            JavaMinecraftVersion::V_26_3,
+        ] {
+            let payload = update_tags_from_current(&current(), version).unwrap();
+            let mut read = payload.as_slice();
+            let mut fluids = HashMap::new();
+            for _ in 0..read.get_var_int().unwrap().0 {
+                let registry = read.get_str_borrowed().unwrap();
+                for _ in 0..read.get_var_int().unwrap().0 {
+                    let tag = read.get_str_borrowed().unwrap();
+                    let entries = read.get_list(|read| Ok(read.get_var_int()?.0)).unwrap();
+                    if registry == "minecraft:fluid" {
+                        fluids.insert(tag, entries);
+                    }
+                }
+            }
+            assert_eq!(fluids["minecraft:water"], [2, 1], "{version:?}");
+            assert_eq!(fluids["minecraft:lava"], [4, 3], "{version:?}");
+            assert_eq!(fluids["minecraft:supports_lily_pad"], [2], "{version:?}");
+        }
     }
 
     #[test]
