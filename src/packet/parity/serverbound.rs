@@ -40,8 +40,6 @@ const KNOWN_DEVIATIONS: &[(&str, JavaMinecraftVersion, JavaMinecraftVersion)] = 
         ("SET_STRUCTURE_BLOCK", V::V_1_13, V::V_1_13_2),
         // A list of seen messages, read as an offset
         ("CHAT_ACK", V::V_1_19_1, V::V_1_19_1),
-        // The checksum is missing
-        ("CHAT_COMMAND_SIGNED", V::V_1_21, V::V_1_21_4),
         // No id, and fields core does not expect
         ("COMMAND_SUGGESTION", V::V_1_7_2, V::V_1_12_2),
         // A recipe name (before 1.13 the client's own id), read as a display id
@@ -352,7 +350,7 @@ fn samples(report: &mut Report) {
         PLAYER_COMMAND => player_command(Action::StopHorseJump);
         PLAYER_COMMAND => player_command(Action::OpenVehicleInventory);
         PLAYER_COMMAND => player_command(Action::StartFlyingElytra);
-        PLAYER_INPUT => SPlayerInput {
+        PLAYER_INPUT since V_1_21_2 => SPlayerInput {
             input: SPlayerInput::FORWARD | SPlayerInput::RIGHT | SPlayerInput::JUMP
                 | SPlayerInput::SNEAK,
         };
@@ -534,6 +532,28 @@ fn older_layouts(report: &mut Report) {
             CURRENT_MC_VERSION,
         )),
     );
+    // Sideways 0.98 (left), forward -0.98 (back), then jump and sneak
+    let floats = [0x3f, 0x7a, 0xe1, 0x48, 0xbf, 0x7a, 0xe1, 0x48];
+    for (versions, flags) in [
+        (V::V_1_7_2..V::V_1_8, &[1, 1][..]),
+        (V::V_1_8..V::V_1_21_2, &[3]),
+    ] {
+        report.check_older(
+            "PLAYER_INPUT",
+            play::PLAYER_INPUT,
+            versions,
+            &[&floats, flags].concat(),
+            Some(encode(
+                &SPlayerInput {
+                    input: SPlayerInput::BACKWARD
+                        | SPlayerInput::LEFT
+                        | SPlayerInput::JUMP
+                        | SPlayerInput::SNEAK,
+                },
+                CURRENT_MC_VERSION,
+            )),
+        );
+    }
     report.check_older(
         "SIGN_UPDATE",
         play::SIGN_UPDATE,

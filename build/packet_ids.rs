@@ -7,7 +7,7 @@
 //! core renamed then shows up as a new row next to its old one, which ends in `-1`: merge them
 //! into one row under the new name and list the old name in `aliases`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -61,6 +61,11 @@ pub fn generate(core_packets: &str) -> String {
     assert!(
         shared.is_empty(),
         "{DIR}: packets share a wire id in one version: {shared:?}"
+    );
+    let missing = missing_ids(&table);
+    assert!(
+        missing.is_empty(),
+        "{DIR}: no packet has these wire ids: {missing:?}"
     );
     let stale = stale_ids(&table, &core);
     assert!(
@@ -267,6 +272,27 @@ fn shared_ids(table: &Table) -> Vec<String> {
         }
     }
     shared
+}
+
+/// Ids below a version's highest one that no packet has. Every version numbers its packets
+/// without gaps, so one is missing or has a wrong id.
+fn missing_ids(table: &Table) -> Vec<String> {
+    let mut missing = Vec::new();
+    for (direction, direction_name) in DIRECTIONS.iter().enumerate() {
+        for (state, state_name) in STATES.iter().enumerate() {
+            for (column, version) in table.versions.iter().enumerate() {
+                let ids: BTreeSet<i16> = state_packets(table, direction, state)
+                    .map(|(_, packet)| packet.ids[column])
+                    .filter(|&id| id != -1)
+                    .collect();
+                let end = ids.last().map_or(0, |id| id + 1);
+                for id in (0..end).filter(|id| !ids.contains(id)) {
+                    missing.push(format!("{direction_name} {state_name} {version}: {id}"));
+                }
+            }
+        }
+    }
+    missing
 }
 
 fn ids_literal(ids: &[i16]) -> String {

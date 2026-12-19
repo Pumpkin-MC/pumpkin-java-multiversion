@@ -5,8 +5,8 @@ use pumpkin_data::packet::CURRENT_MC_VERSION;
 use pumpkin_protocol::{
     ClientPacket, ServerPacket, VarInt,
     java::server::play::{
-        ActionType, SChatMessage, SClientInformationPlay, SInteract, SKeepAlive, SPlayerAbilities,
-        SPlayerPosition, SPlayerPositionRotation, SUseItemOn,
+        ActionType, SChatCommandSigned, SChatMessage, SClientInformationPlay, SInteract,
+        SKeepAlive, SPlayerAbilities, SPlayerPosition, SPlayerPositionRotation, SUseItemOn,
     },
     ser::{NetworkReadExt, NetworkReadSliceExt, NetworkWriteExt},
 };
@@ -335,6 +335,13 @@ pub fn play_to_current(
 
     if new_id == play::PLAYER_ABILITIES.current() && version < JavaMinecraftVersion::V_1_16 {
         let pkt = SPlayerAbilities::read(&mut payload, &version).ok()?;
+        let mut out = Vec::new();
+        pkt.write_packet_data(&mut out, &CURRENT_MC_VERSION).ok()?;
+        return Some(out);
+    }
+
+    if new_id == play::CHAT_COMMAND_SIGNED.current() && version < JavaMinecraftVersion::V_1_21_5 {
+        let pkt = SChatCommandSigned::read(&mut payload, &version).ok()?;
         let mut out = Vec::new();
         pkt.write_packet_data(&mut out, &CURRENT_MC_VERSION).ok()?;
         return Some(out);
