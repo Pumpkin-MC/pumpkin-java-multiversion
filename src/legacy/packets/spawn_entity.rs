@@ -1,12 +1,8 @@
 //! Pre-26.3 encodings from `pumpkin-protocol`'s `java/client/play/spawn_entity.rs`.
 
 use crate::legacy::LegacyWrite;
-use pumpkin_data::entity::EntityType;
 use pumpkin_protocol::java::client::play::CSpawnEntity;
-use pumpkin_protocol::{
-    VarInt,
-    ser::{NetworkWriteExt, WritingError},
-};
+use pumpkin_protocol::ser::{NetworkWriteExt, WritingError};
 use pumpkin_util::version::JavaMinecraftVersion;
 use std::io::Write;
 
@@ -54,33 +50,13 @@ impl LegacyWrite for CSpawnEntity {
             write.write_u8(self.head_yaw)?;
         }
 
-        let mut data = self.data;
-
-        if !v1_14 && data.0 == 0 {
-            if self.r#type.0 == i32::from(EntityType::CHEST_MINECART.id) {
-                data = VarInt(1);
-            } else if self.r#type.0 == i32::from(EntityType::FURNACE_MINECART.id) {
-                data = VarInt(2);
-            } else if self.r#type.0 == i32::from(EntityType::TNT_MINECART.id) {
-                data = VarInt(3);
-            } else if self.r#type.0 == i32::from(EntityType::SPAWNER_MINECART.id) {
-                data = VarInt(4);
-            } else if self.r#type.0 == i32::from(EntityType::HOPPER_MINECART.id) {
-                data = VarInt(5);
-            } else if self.r#type.0 == i32::from(EntityType::COMMAND_BLOCK_MINECART.id) {
-                data = VarInt(6);
-            } else if self.r#type.0 == i32::from(EntityType::ITEM.id) {
-                data = VarInt(1);
-            }
-        }
-
         if v1_19 {
-            write.write_var_int(&data)?;
+            write.write_var_int(&self.data)?;
         } else {
-            write.write_i32_be(data.0)?;
+            write.write_i32_be(self.data.0)?;
         }
 
-        if !v1_21_9 && (v1_9 || data.0 > 0) {
+        if !v1_21_9 && (v1_9 || self.data.0 > 0) {
             crate::legacy::write_legacy_velocity(&mut write, &self.velocity.0)?;
         }
 
