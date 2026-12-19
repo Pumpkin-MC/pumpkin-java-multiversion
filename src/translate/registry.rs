@@ -282,6 +282,7 @@ pub fn registry_data_from_current(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pumpkin_protocol::ser::NetworkReadExt;
 
     fn registry_payload(id: &str) -> Vec<u8> {
         let mut payload = Vec::new();
@@ -300,6 +301,25 @@ mod tests {
         let needle = b"natural_mob_spawns";
         assert!(!out.windows(needle.len()).any(|w| w == needle));
         assert!(out.len() > 1000);
+    }
+
+    /// 26.3 disconnects when an entry of a synced registry is missing.
+    #[test]
+    fn list_entries_are_synced() {
+        let payload = registry_data_from_current(
+            &registry_payload("minecraft:block_transformer"),
+            JavaMinecraftVersion::V_26_3,
+        )
+        .unwrap();
+        let mut reader = payload.as_slice();
+        assert_eq!(
+            reader.get_str_borrowed().unwrap(),
+            "minecraft:block_transformer"
+        );
+        assert_eq!(reader.get_var_int().unwrap().0, 3);
+        assert_eq!(reader.get_str_borrowed().unwrap(), "minecraft:axe");
+        assert!(reader.get_bool().unwrap());
+        assert_eq!(reader.first(), Some(&pumpkin_nbt::LIST_ID));
     }
 
     #[test]
