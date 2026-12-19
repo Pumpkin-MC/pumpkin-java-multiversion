@@ -82,6 +82,22 @@ impl BlockIds {
     }
 }
 
+/// 26.4 block id as the client's: the numeric id before 1.13. Blocks Via has no id for become
+/// air.
+#[must_use]
+pub fn block_id(id: u32, version: JavaMinecraftVersion) -> u32 {
+    let Some(block_id) = u16::try_from(id).ok().and_then(BlockId::new) else {
+        return 0;
+    };
+    match BlockIds::new(version) {
+        Some(blocks) => blocks.mapped(block_id.as_u16()).unwrap_or(0),
+        None => {
+            let state = Block::from_id(block_id).default_state.id;
+            remap_state(u32::from(state.as_u16()), version) >> 4
+        }
+    }
+}
+
 /// How a registry's 26.4 ids become the client's.
 enum IdMap {
     Block(Option<BlockIds>),

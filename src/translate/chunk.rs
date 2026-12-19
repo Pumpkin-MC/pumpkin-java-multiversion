@@ -2,6 +2,7 @@
 
 use std::io::Write;
 
+use pumpkin_data::block_properties::BLOCK_ENTITY_TYPES;
 use pumpkin_nbt::{Nbt, compound::NbtCompound, tag::NbtTag};
 use pumpkin_protocol::{
     VarInt,
@@ -75,7 +76,7 @@ pub fn light_from_current(mut payload: &[u8], version: JavaMinecraftVersion) -> 
     let (mut sec_data, rest) = payload.split_at_checked(data_len)?;
     payload = rest;
     let sec_count = count_sections(&mut sec_data)?;
-    skip_block_entities(&mut payload)?;
+    read_block_entities(&mut payload)?;
     let light = decode_current_light(payload)?;
     let base_section = if sec_count >= 24 { 4 } else { 0 };
     write_chunk_light_packet(chunk_x, chunk_z, base_section, &light, version)
@@ -113,15 +114,26 @@ fn count_sections(read: &mut &[u8]) -> Option<usize> {
     Some(n)
 }
 
-fn skip_block_entities(read: &mut &[u8]) -> Option<()> {
+struct DecodedBlockEntity<'a> {
+    /// Position in the chunk, x in the high nibble and z in the low one.
+    packed_xz: u8,
+    y: i16,
+    kind: u32,
+    nbt: &'a [u8],
+}
+
+fn read_block_entities<'a>(read: &mut &'a [u8]) -> Option<Vec<DecodedBlockEntity<'a>>> {
     let count = read.get_var_int().ok()?.0;
-    for _ in 0..count {
-        let _ = read.get_u8().ok()?;
-        let _ = read.get_i16_be().ok()?;
-        let _ = read.get_var_int().ok()?;
-        let _ = split_network_nbt(read)?;
-    }
-    Some(())
+    (0..count)
+        .map(|_| {
+            Some(DecodedBlockEntity {
+                packed_xz: read.get_u8().ok()?,
+                y: read.get_i16_be().ok()?,
+                kind: read.get_var_int().ok()?.0 as u32,
+                nbt: split_network_nbt(read)?,
+            })
+        })
+        .collect()
 }
 
 fn decode_sections(mut data: &[u8], version: JavaMinecraftVersion) -> Option<Vec<DecodedSection>> {
@@ -155,7 +167,7 @@ fn legacy_chunk_from_current(
     payload = rest;
     let all_sections = decode_sections(sec_bytes, version)?;
 
-    skip_block_entities(&mut payload)?;
+    let block_entities = read_block_entities(&mut payload)?;
     let light = decode_current_light(payload)?;
 
     let base_section = if all_sections.len() >= 24 { 4 } else { 0 };
@@ -200,6 +212,7 @@ fn legacy_chunk_from_current(
             min_y,
             base_section,
             &maps,
+            &block_entities,
             &all_sections,
             &block_lights,
             &sky_lights,
@@ -339,6 +352,7 @@ fn encode_v1_9(
     min_y: i32,
     base_section: usize,
     maps: &[(i32, Vec<i64>)],
+    block_entities: &[DecodedBlockEntity],
     sections: &[DecodedSection],
     block_lights: &[[u8; 2048]; 16],
     sky_lights: &[[u8; 2048]; 16],
@@ -488,10 +502,36 @@ fn encode_v1_9(
     out.extend_from_slice(&data_buf);
 
     if version >= JavaMinecraftVersion::V_1_9_3 {
-        out.write_var_int(&VarInt(0)).ok()?;
+        write_legacy_block_entities(chunk_x, chunk_z, block_entities, version, &mut out)?;
     }
 
     Some(out)
+}
+
+/// Block entities as NBT with their id and position in the world (1.9.3 - 1.17.1).
+///
+/// The client creates the block entity from the block at that position. Without an entry it has
+/// none, and chests, signs, beds and the like stay invisible.
+// TODO: their data in the client's layout, such as sign texts and banner patterns
+fn write_legacy_block_entities(
+    chunk_x: i32,
+    chunk_z: i32,
+    block_entities: &[DecodedBlockEntity],
+    version: JavaMinecraftVersion,
+    out: &mut Vec<u8>,
+) -> Option<()> {
+    let in_world = || block_entities.iter().filter(|e| (0..256).contains(&e.y));
+    out.write_var_int(&VarInt(in_world().count() as i32)).ok()?;
+    for entity in in_world() {
+        let kind = BLOCK_ENTITY_TYPES.get(entity.kind as usize)?;
+        let mut nbt = NbtCompound::new();
+        nbt.put_string("id", format!("minecraft:{kind}"));
+        nbt.put_int("x", chunk_x * 16 + i32::from(entity.packed_xz >> 4));
+        nbt.put_int("y", i32::from(entity.y));
+        nbt.put_int("z", chunk_z * 16 + i32::from(entity.packed_xz & 0xF));
+        write_network_nbt(&Nbt::from(nbt).write_unnamed(), version, out);
+    }
+    Some(())
 }
 
 fn write_biomes_2d_u8(out: &mut Vec<u8>, sec: Option<&DecodedSection>) {
@@ -637,21 +677,23 @@ fn block_entities(
     version: JavaMinecraftVersion,
     out: &mut Vec<u8>,
 ) -> Option<()> {
-    let count = read.get_var_int().ok()?;
-    out.write_var_int(&count).ok()?;
-    for _ in 0..count.0 {
-        out.write_u8(read.get_u8().ok()?).ok()?;
-        out.write_i16_be(read.get_i16_be().ok()?).ok()?;
-        let kind = read.get_var_int().ok()?.0 as u32;
-        out.write_var_int(&VarInt(block::remap_block_entity_type(kind, version) as i32))
-            .ok()?;
-        write_network_nbt(split_network_nbt(read)?, version, out);
+    let block_entities = read_block_entities(read)?;
+    out.write_var_int(&VarInt(block_entities.len() as i32))
+        .ok()?;
+    for entity in block_entities {
+        out.write_u8(entity.packed_xz).ok()?;
+        out.write_i16_be(entity.y).ok()?;
+        let kind = block::remap_block_entity_type(entity.kind, version);
+        out.write_var_int(&VarInt(kind as i32)).ok()?;
+        write_network_nbt(entity.nbt, version, out);
     }
     Some(())
 }
 
 #[cfg(test)]
 mod tests {
+    use pumpkin_nbt::deserializer::NbtReadHelperJava;
+
     use super::*;
 
     struct Ids<'a> {
@@ -754,5 +796,41 @@ mod tests {
         }
         // 66 is the last 26.3 biome; 1.21.11 lacks it
         assert_ne!(BiomeRemap::new(JavaMinecraftVersion::V_1_21_11).get(66), 66);
+    }
+
+    #[test]
+    fn older_chunks_end_with_their_block_entities() {
+        let identity = |id| id;
+        let payload = chunk(&Ids {
+            fluid_count: true,
+            biomes: 4096,
+            block: &identity,
+            biome: &identity,
+            block_entity: &identity,
+        });
+        let mut expected = NbtCompound::new();
+        expected.put_string("id", format!("minecraft:{}", BLOCK_ENTITY_TYPES[5]));
+        // Chunk 3 -4, packed position 0x12
+        expected.put_int("x", 49);
+        expected.put_int("y", 64);
+        expected.put_int("z", -62);
+        let len = Nbt::from(expected.clone()).write_unnamed().len();
+        for version in [
+            JavaMinecraftVersion::V_1_9_3,
+            JavaMinecraftVersion::V_1_12_2,
+            JavaMinecraftVersion::V_1_16_4,
+            JavaMinecraftVersion::V_1_17_1,
+        ] {
+            let out = chunk_from_current(&payload, version).unwrap();
+            // One entry, its root compound with an empty name; the fields have no fixed order
+            let tail = &out[out.len() - len - 3..];
+            assert_eq!(tail[0], 1, "{version}");
+            let mut cursor = std::io::Cursor::new(&tail[1..]);
+            let nbt = Nbt::read(&mut NbtReadHelperJava::new(&mut cursor)).unwrap();
+            assert_eq!(nbt, Nbt::from(expected.clone()), "{version}");
+        }
+        // Not part of the packet yet
+        let out = chunk_from_current(&payload, JavaMinecraftVersion::V_1_9).unwrap();
+        assert!(!out.windows(4).any(|bytes| bytes == b"mine"));
     }
 }

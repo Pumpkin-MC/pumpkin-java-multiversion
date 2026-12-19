@@ -6,9 +6,9 @@ use crate::legacy::ids;
 use crate::remap;
 use crate::translate::{
     advancement, animation, attribute, block, chat, chat_message, chunk, commands, effect, entity,
-    entity_data, explosion, game_event, inventory, light, login, movement, particle, player_info,
-    player_spawn, plugin_message, recipe, registry, resource_pack, serverbound, sound, tags, team,
-    time, transfer,
+    entity_data, explosion, game_event, inventory, light, login, menu, movement, particle,
+    player_info, player_spawn, plugin_message, recipe, registry, resource_pack, serverbound, sound,
+    tags, team, time, transfer,
 };
 
 type PayloadTranslator = fn(&[u8], JavaMinecraftVersion) -> Option<Vec<u8>>;
@@ -558,6 +558,7 @@ impl PacketTranslator {
             id if id == play::REMOVE_ENTITIES.current() => {
                 entity_data::remove_entities_from_current
             }
+            id if id == play::OPEN_SCREEN.current() => menu::open_screen_from_current,
             id if id == play::CONTAINER_SET_CONTENT.current() => {
                 inventory::container_set_content_from_current
             }

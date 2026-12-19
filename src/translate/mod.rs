@@ -58,6 +58,7 @@ pub(crate) mod inventory;
 pub(crate) mod item;
 pub(crate) mod light;
 pub(crate) mod login;
+pub(crate) mod menu;
 pub(crate) mod movement;
 pub(crate) mod nbt;
 pub(crate) mod palette;

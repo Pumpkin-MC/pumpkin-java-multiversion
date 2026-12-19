@@ -339,7 +339,7 @@ pub fn block_event_from_current(
     }
     let action_id = payload.get_u8().ok()?;
     let action_parameter = payload.get_u8().ok()?;
-    let block_type = payload.get_var_int().ok()?;
+    let block = u32::try_from(payload.get_var_int().ok()?.0).ok()?;
     let mut out = Vec::new();
     if version <= JavaMinecraftVersion::V_1_7_6 {
         out.write_i32_be(location.0.x).ok()?;
@@ -350,7 +350,9 @@ pub fn block_event_from_current(
     }
     out.write_u8(action_id).ok()?;
     out.write_u8(action_parameter).ok()?;
-    out.write_var_int(&block_type).ok()?;
+    // The client acts on the block in its world, but fails on an id it doesn't know
+    out.write_var_int(&VarInt(super::tags::block_id(block, version) as i32))
+        .ok()?;
     Some(out)
 }
 
@@ -442,6 +444,36 @@ mod tests {
             Some(NumberFormat::Blank),
             Some(NumberFormat::Fixed(TextComponent::text("n"))),
         ]
+    }
+
+    #[test]
+    fn block_events_name_the_clients_block() {
+        use pumpkin_data::Block;
+        use pumpkin_util::math::position::BlockPos;
+
+        let block = |block: &Block, version| {
+            let mut current = Vec::new();
+            current
+                .write_i64_be(BlockPos::new(1, 64, 2).as_long())
+                .unwrap();
+            current.write_u8(1).unwrap();
+            current.write_u8(1).unwrap();
+            current
+                .write_var_int(&VarInt(i32::from(block.id.as_u16())))
+                .unwrap();
+            let out = block_event_from_current(&current, version).unwrap();
+            (&out[10..]).get_var_int().unwrap().0
+        };
+        // Numeric ids before 1.13
+        assert_eq!(block(&Block::CHEST, JavaMinecraftVersion::V_1_12_2), 54);
+        // Registry reports of the 1.16.5 and 1.21.1 servers
+        assert_eq!(block(&Block::CHEST, JavaMinecraftVersion::V_1_16_4), 147);
+        assert_eq!(block(&Block::CHEST, JavaMinecraftVersion::V_1_21), 177);
+        // Shown as a chest to clients without copper chests
+        assert_eq!(
+            block(&Block::COPPER_CHEST, JavaMinecraftVersion::V_1_21),
+            177
+        );
     }
 
     #[test]
