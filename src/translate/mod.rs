@@ -1,4 +1,8 @@
 //! Payload translation between 26.4 and older clients, one file per encoding step.
+//!
+//! [`PacketTranslator`](crate::packet::translator::PacketTranslator) runs the steps. Only what its
+//! callers need besides is public: the packets sent along with a chunk or the join, and the state
+//! kept per viewer.
 
 use crate::legacy::LegacyWrite;
 use pumpkin_protocol::ServerPacket;
@@ -36,39 +40,39 @@ macro_rules! eras {
     };
 }
 
-pub mod advancement;
-pub mod animation;
-pub mod attribute;
-pub mod biome;
-pub mod block;
-pub mod chat;
+pub(crate) mod advancement;
+pub(crate) mod animation;
+pub(crate) mod attribute;
+pub(crate) mod biome;
+pub(crate) mod block;
+pub(crate) mod chat;
 pub mod chunk;
-pub mod commands;
-pub mod effect;
-pub mod entity;
+pub(crate) mod commands;
+pub(crate) mod effect;
+pub(crate) mod entity;
 pub mod entity_data;
-pub mod explosion;
-pub mod game_event;
-pub mod inventory;
-pub mod item;
-pub mod light;
-pub mod login;
-pub mod movement;
-pub mod nbt;
-pub mod palette;
-pub mod particle;
-pub mod player_info;
-pub mod player_spawn;
-pub mod plugin_message;
-pub mod recipe;
-pub mod registry;
-pub mod resource_pack;
-pub mod serverbound;
-pub mod sound;
+pub(crate) mod explosion;
+pub(crate) mod game_event;
+pub(crate) mod inventory;
+pub(crate) mod item;
+pub(crate) mod light;
+pub(crate) mod login;
+pub(crate) mod movement;
+pub(crate) mod nbt;
+pub(crate) mod palette;
+pub(crate) mod particle;
+pub(crate) mod player_info;
+pub(crate) mod player_spawn;
+pub(crate) mod plugin_message;
+pub(crate) mod recipe;
+pub(crate) mod registry;
+pub(crate) mod resource_pack;
+pub(crate) mod serverbound;
+pub(crate) mod sound;
 pub mod tags;
-pub mod team;
-pub mod time;
-pub mod transfer;
+pub(crate) mod team;
+pub(crate) mod time;
+pub(crate) mod transfer;
 
 /// Reads `P` as 26.4 and writes it for `version`.
 pub(crate) fn reencode_current<'a, P: ServerPacket<'a> + LegacyWrite>(

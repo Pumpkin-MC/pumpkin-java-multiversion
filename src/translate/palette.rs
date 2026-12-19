@@ -135,37 +135,6 @@ pub fn unpack<F: Fn(u32) -> u32>(
     Some(out)
 }
 
-/// Reads a container, expanding it to one 26.4 id per entry (no remap, nothing written).
-pub fn decode(read: &mut &[u8], entries: usize, max_indirect_bits: u8) -> Option<Vec<u32>> {
-    let bits = read_bits(read)?;
-    if bits == 0 {
-        let id = read.get_var_int().ok()?.0 as u32;
-        return Some(vec![id; entries]);
-    }
-
-    let palette = if bits <= max_indirect_bits {
-        Some(read_palette(read)?)
-    } else {
-        None
-    };
-    let longs = (0..long_count(entries, bits))
-        .map(|_| read.get_i64_be().ok())
-        .collect::<Option<Vec<_>>>()?;
-
-    let per_long = 64 / bits as usize;
-    let mask = (1u64 << bits) - 1;
-    let mut out = Vec::with_capacity(entries);
-    for index in 0..entries {
-        let word = longs[index / per_long] as u64;
-        let value = (word >> ((index % per_long) * bits as usize)) & mask;
-        out.push(match &palette {
-            Some(palette) => *palette.get(value as usize).unwrap_or(&0),
-            None => value as u32,
-        });
-    }
-    Some(out)
-}
-
 /// Bits per entry. `None` for a width no container has: the data is not a container, and
 /// unpacking it would divide by zero.
 fn read_bits(read: &mut &[u8]) -> Option<u8> {
