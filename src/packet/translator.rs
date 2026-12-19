@@ -290,6 +290,11 @@ impl PacketTranslator {
         if new_id == ids::serverbound::play::USE_ITEM_ON.current() {
             return serverbound::use_item_on_to_current(raw_payload, version, rotation);
         }
+        if new_id == ids::serverbound::play::CUSTOM_PAYLOAD.current()
+            && let Some(packet) = plugin_message::play_packet_to_current(raw_payload, version)
+        {
+            return Some(packet);
+        }
         // Dropped when unreadable: kept as is, the client's item ids would be stored
         if new_id == ids::serverbound::play::SET_CREATIVE_MODE_SLOT.current() {
             return inventory::creative_slot_to_current(raw_payload, version)
