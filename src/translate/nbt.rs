@@ -80,6 +80,17 @@ pub fn skip_client_nbt(data: &mut &[u8], version: JavaMinecraftVersion) -> Optio
     Some(())
 }
 
+/// Writes the missing NBT of an item before 1.20.5.
+pub fn write_no_nbt(version: JavaMinecraftVersion, out: &mut Vec<u8>) {
+    if NbtRoot::of(version) == NbtRoot::Gzipped {
+        // Length -1
+        out.extend_from_slice(&[0xFF, 0xFF]);
+    } else {
+        // TAG_End
+        out.push(0);
+    }
+}
+
 /// Splits one 26.4 network NBT (type byte + nameless root) off `data`.
 pub fn split_network_nbt<'a>(data: &mut &'a [u8]) -> Option<&'a [u8]> {
     let tag_type = *data.first()?;

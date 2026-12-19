@@ -456,8 +456,10 @@ impl Ids {
         Self::Changed(ids)
     }
 
-    /// The step as a remap table: unknown ids become `remap.unmapped`. Ids before 1.13 pack the
-    /// item damage into the low 16 bits; a `u16` table keeps the id.
+    /// The step as a remap table: unknown ids become `remap.unmapped`.
+    ///
+    /// Items before 1.13 are `id << 4 | damage`. Only spawn eggs are `id << 16 | egg`, with
+    /// Via's own number for the egg; they become a plain egg.
     fn values(self, remap: &Remap) -> Vec<u32> {
         match self {
             Self::Identity(size) => (0..size as u32).collect(),
@@ -465,7 +467,7 @@ impl Ids {
                 .into_iter()
                 .map(|id| match u32::try_from(id) {
                     Err(_) => remap.unmapped,
-                    Ok(id) if remap.ty == Ty::U16 && id > 0xFFFF => id >> 16,
+                    Ok(id) if remap.ty == Ty::U16 && id > 0xFFFF => id >> 16 << 4,
                     Ok(id) => id,
                 })
                 .collect(),

@@ -10,7 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::ops::Range;
 
-use pumpkin_data::{block_rotation::Rotation, packet::CURRENT_MC_VERSION};
+use pumpkin_data::{
+    block_rotation::Rotation, item::Item, item_stack::ItemStack, packet::CURRENT_MC_VERSION,
+};
 use pumpkin_protocol::{
     ClientPacket, ConnectionState, ServerPacket, VarInt,
     codec::{item_stack_seralizer::OptionalItemStackHash, var_long::VarLong},
@@ -47,8 +49,6 @@ const KNOWN_DEVIATIONS: &[(&str, JavaMinecraftVersion, JavaMinecraftVersion)] = 
         ("RECIPE_BOOK_SEEN_RECIPE", V::V_1_16_2, V::V_1_21),
         // Effects are -1 instead of absent
         ("SET_BEACON", V::V_1_13, V::V_1_18_2),
-        // The item is looked up by id, the table has id * 16 + damage
-        ("SET_CREATIVE_MODE_SLOT", V::V_1_7_2, V::V_1_12_2),
         // The priorities are missing, before 1.16 also the target and joint
         ("SET_JIGSAW_BLOCK", V::V_1_14, V::V_1_20_2),
     ]
@@ -640,6 +640,18 @@ fn older_stacks(report: &mut Report) {
             Some(creative.clone()),
         );
     }
+
+    // Damage picks the variant
+    report.check_older(
+        "SET_CREATIVE_MODE_SLOT",
+        play::SET_CREATIVE_MODE_SLOT,
+        V::V_1_8..V::V_1_13,
+        &[0, 36, 0, 1, 5, 0, 1, 0],
+        Some(encode(
+            &SSetCreativeSlot::new(36, ItemStack::new(5, &Item::GRANITE).into()),
+            CURRENT_MC_VERSION,
+        )),
+    );
 
     // An unknown state id makes core resend the container, so the clicked item is not needed
     let unsynced = encode(

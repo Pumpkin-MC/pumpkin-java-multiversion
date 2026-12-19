@@ -14,8 +14,41 @@ use pumpkin_util::version::JavaMinecraftVersion;
 
 use crate::remap::{
     data_component_type_id_remap::remap_data_component_type_id_for_version,
-    item_id_remap::remap_item_id_for_version,
+    item_id_remap::{remap_item_id_for_version, remap_item_id_from_version},
 };
+use crate::translate::nbt::write_no_nbt;
+
+/// The spawn egg of every entity before 1.13.
+const SPAWN_EGG: u16 = 383;
+
+/// Id and damage before 1.13 of a 26.4 item, `None` when the client has no such item.
+// TODO: spawn eggs lose their entity: damage before 1.9, NBT since
+fn damaged_item_id(id: u16, version: JavaMinecraftVersion) -> Option<(u16, u16)> {
+    let packed = remap_item_id_for_version(id, version);
+    (packed != 0).then_some((packed >> 4, packed & 0xF))
+}
+
+/// The 26.4 id of an item before 1.13, `0` when unknown.
+// TODO: spawn eggs, see `damaged_item_id`
+pub fn damaged_item_id_to_current(id: u16, damage: i16, version: JavaMinecraftVersion) -> u16 {
+    if id == SPAWN_EGG {
+        return 0;
+    }
+    let Some(packed) = id.checked_mul(16) else {
+        return 0;
+    };
+    let variant = u16::try_from(damage)
+        .ok()
+        .filter(|damage| *damage <= 0xF)
+        .map_or(0, |damage| {
+            remap_item_id_from_version(packed | damage, version)
+        });
+    if variant != 0 {
+        return variant;
+    }
+    // Not a variant but the wear of a tool, a map number or a potion
+    remap_item_id_from_version(packed, version)
+}
 
 /// Client component id, `None` when the component does not exist for the client.
 fn component_id_for_version(id: u8, version: JavaMinecraftVersion) -> Option<i32> {
@@ -60,8 +93,11 @@ pub fn write_item_for_version(
     version: JavaMinecraftVersion,
     write: &mut Vec<u8>,
 ) -> Result<(), WritingError> {
-    let item_id = remap_item_id_for_version(stack.item.id, version);
     let format = ItemFormat::of(version);
+    if format == ItemFormat::V1_7 {
+        return write_damaged(stack, version, write);
+    }
+    let item_id = remap_item_id_for_version(stack.item.id, version);
     if stack.is_empty() {
         return match format {
             ItemFormat::V1_7 | ItemFormat::V1_13 => write.write_i16_be(-1),
@@ -73,10 +109,6 @@ pub fn write_item_for_version(
         ItemFormat::V1_7 | ItemFormat::V1_13 => {
             write.write_i16_be(item_id as i16)?;
             write.write_i8(stack.item_count as i8)?;
-            if format == ItemFormat::V1_7 {
-                // damage / metadata
-                write.write_i16_be(0)?;
-            }
             // TAG_End: no NBT
             write.write_u8(0)
         }
@@ -89,6 +121,23 @@ pub fn write_item_for_version(
         }
         ItemFormat::V1_20_5 => write_patched(stack, item_id, version, write),
     }
+}
+
+/// `ItemFormat::V1_7`: id, count, damage, NBT.
+fn write_damaged(
+    stack: &ItemStack,
+    version: JavaMinecraftVersion,
+    write: &mut Vec<u8>,
+) -> Result<(), WritingError> {
+    let item = damaged_item_id(stack.item.id, version).filter(|_| !stack.is_empty());
+    let Some((id, damage)) = item else {
+        return write.write_i16_be(-1);
+    };
+    write.write_i16_be(id as i16)?;
+    write.write_i8(stack.item_count as i8)?;
+    write.write_i16_be(damage as i16)?;
+    write_no_nbt(version, write);
+    Ok(())
 }
 
 /// `ItemFormat::V1_20_5`: count, id, component patch.
@@ -260,6 +309,58 @@ mod tests {
             colors: Vec::new(),
         });
         stack
+    }
+
+    #[test]
+    fn items_before_1_13_are_id_and_damage() {
+        use JavaMinecraftVersion as V;
+
+        // From the items and the flattening fix of the 1.12.2 and 1.13 clients
+        for (item, id, damage) in [
+            (&Item::STONE, 1, 0),
+            (&Item::GRANITE, 1, 1),
+            (&Item::LIME_WOOL, 35, 5),
+            (&Item::OAK_DOOR, 324, 0),
+            (&Item::DIAMOND_PICKAXE, 278, 0),
+            (&Item::LAPIS_LAZULI, 351, 4),
+            (&Item::CREEPER_HEAD, 397, 4),
+            (&Item::PIG_SPAWN_EGG, 383, 0),
+            (&Item::MUSIC_DISC_WAIT, 2267, 0),
+        ] {
+            let [high, low] = u16::to_be_bytes(id);
+            let stack = ItemStack::new(5, item);
+            for version in [V::V_1_8, V::V_1_12_2] {
+                assert_eq!(written(&stack, version), [high, low, 5, 0, damage, 0]);
+            }
+            assert_eq!(
+                written(&stack, V::V_1_7_6),
+                [high, low, 5, 0, damage, 0xFF, 0xFF]
+            );
+            if id != SPAWN_EGG {
+                assert_eq!(
+                    damaged_item_id_to_current(id, i16::from(damage), V::V_1_12_2),
+                    item.id,
+                    "{id}:{damage}"
+                );
+            }
+        }
+        assert_eq!(
+            written(&ItemStack::new(0, &Item::AIR), V::V_1_12_2),
+            [0xFF, 0xFF]
+        );
+    }
+
+    #[test]
+    fn damage_before_1_13_can_be_wear() {
+        let version = JavaMinecraftVersion::V_1_12_2;
+        for wear in [3, 1000] {
+            assert_eq!(
+                damaged_item_id_to_current(278, wear, version),
+                Item::DIAMOND_PICKAXE.id
+            );
+        }
+        // A creeper egg before 1.9, not another item's variant
+        assert_eq!(damaged_item_id_to_current(SPAWN_EGG, 50, version), 0);
     }
 
     #[test]

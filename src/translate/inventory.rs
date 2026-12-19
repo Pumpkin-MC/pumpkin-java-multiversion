@@ -20,7 +20,10 @@ use crate::remap::{
     item_id_remap::remap_item_id_from_version,
 };
 use crate::translate::{
-    item::{CustomModelDataFormat, ItemFormat, NestedItemFormat, write_item_for_version},
+    item::{
+        CustomModelDataFormat, ItemFormat, NestedItemFormat, damaged_item_id_to_current,
+        write_item_for_version,
+    },
     nbt::skip_client_nbt,
 };
 
@@ -104,20 +107,26 @@ enum ClientItem {
 }
 
 /// `None` when unreadable: components before 1.21.5 carry no length.
-// TODO: NBT and components are dropped; pre-1.13 damage values are ignored.
+// TODO: NBT and components are dropped, and so is the wear of tools before 1.13.
 fn read_legacy_item(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<ClientItem> {
-    let format = ItemFormat::of(version);
-    let (id, count) = match format {
-        ItemFormat::V1_7 | ItemFormat::V1_13 => {
+    let (id, count) = match ItemFormat::of(version) {
+        ItemFormat::V1_7 => {
             let Ok(id) = u16::try_from(read.get_i16_be().ok()?) else {
                 return Some(ClientItem::Empty);
             };
             let count = read.get_i8().ok()?;
-            if format == ItemFormat::V1_7 {
-                read.get_i16_be().ok()?; // damage
-            }
+            let damage = read.get_i16_be().ok()?;
             skip_client_nbt(read, version)?;
+            let id = damaged_item_id_to_current(id, damage, version);
             (id, i32::from(count))
+        }
+        ItemFormat::V1_13 => {
+            let Ok(id) = u16::try_from(read.get_i16_be().ok()?) else {
+                return Some(ClientItem::Empty);
+            };
+            let count = read.get_i8().ok()?;
+            skip_client_nbt(read, version)?;
+            (remap_item_id_from_version(id, version), i32::from(count))
         }
         ItemFormat::V1_13_2 => {
             if !read.get_bool().ok()? {
@@ -126,7 +135,7 @@ fn read_legacy_item(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<C
             let id = u16::try_from(read.get_var_int().ok()?.0).ok()?;
             let count = read.get_i8().ok()?;
             skip_client_nbt(read, version)?;
-            (id, i32::from(count))
+            (remap_item_id_from_version(id, version), i32::from(count))
         }
         ItemFormat::V1_20_5 => {
             let count = read.get_var_int().ok()?.0;
@@ -135,16 +144,13 @@ fn read_legacy_item(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<C
             }
             let id = u16::try_from(read.get_var_int().ok()?.0).ok()?;
             patch_to_current(read, version, false, &mut Vec::new())?;
-            (id, count)
+            (remap_item_id_from_version(id, version), count)
         }
     };
     if count <= 0 {
         return Some(ClientItem::Empty);
     }
-    Some(ClientItem::Stack {
-        id: remap_item_id_from_version(id, version),
-        count,
-    })
+    Some(ClientItem::Stack { id, count })
 }
 
 /// A legacy stack as 26.4's untrusted stack, without components.
