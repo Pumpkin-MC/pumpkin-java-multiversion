@@ -5,8 +5,10 @@ use pumpkin_data::packet::CURRENT_MC_VERSION;
 use pumpkin_protocol::{
     ClientPacket, ServerPacket, VarInt,
     java::server::play::{
-        ActionType, SChatCommandSigned, SChatMessage, SClientInformationPlay, SInteract,
-        SKeepAlive, SPlayerAbilities, SPlayerPosition, SPlayerPositionRotation, SUseItemOn,
+        ActionType, SBlockEntityTagQuery, SChatCommandSigned, SChatMessage, SClientInformationPlay,
+        SCommandSuggestion, SInteract, SKeepAlive, SPlayerAbilities, SPlayerPosition,
+        SPlayerPositionRotation, SSetBeacon, SSetCommandBlock, SSetJigsawBlock, SSetStructureBlock,
+        SUseItemOn,
     },
     ser::{NetworkReadExt, NetworkReadSliceExt, NetworkWriteExt},
 };
@@ -188,6 +190,42 @@ pub fn player_command_to_current(
     }
 }
 
+/// Packets whose older content means nothing to core: recipes by name (before 1.13 by the client's
+/// own id) instead of by display id, and signed chat messages the client has seen.
+pub fn has_no_counterpart(new_id: i32, version: JavaMinecraftVersion) -> bool {
+    if new_id == play::PLACE_RECIPE.current() || new_id == play::RECIPE_BOOK_SEEN_RECIPE.current() {
+        return version < JavaMinecraftVersion::V_1_21_2;
+    }
+    new_id == play::CHAT_ACK.current() && version < JavaMinecraftVersion::V_1_19_3
+}
+
+/// Reads `P` in the client's layout, which core still knows, and writes it in 26.4's.
+fn reencode<'a, P: ServerPacket<'a> + ClientPacket>(
+    payload: &mut &'a [u8],
+    version: JavaMinecraftVersion,
+) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    P::read(payload, &version)
+        .ok()?
+        .write_packet_data(&mut out, &CURRENT_MC_VERSION)
+        .ok()?;
+    Some(out)
+}
+
+/// SET_BEACON: effects were -1 instead of absent before 1.19, and counted from 1 before 1.20.2.
+fn set_beacon_to_current(payload: &mut &[u8], version: JavaMinecraftVersion) -> Option<Vec<u8>> {
+    let packet = SSetBeacon::read(payload, &version).ok()?;
+    let effect = |id: Option<VarInt>| id.filter(|id| id.0 > 0).map(|id| VarInt(id.0 - 1));
+    let mut out = Vec::new();
+    SSetBeacon {
+        primary_effect: effect(packet.primary_effect),
+        secondary_effect: effect(packet.secondary_effect),
+    }
+    .write_packet_data(&mut out, &CURRENT_MC_VERSION)
+    .ok()?;
+    Some(out)
+}
+
 /// `CLIENT_COMMAND`: drops legacy `OPEN_INVENTORY_ACHIEVEMENT` (`2` before 1.16) so 26.4 does
 /// not interpret it as `REQUEST_GAMERULE_VALUES`, and converts 1.7 `u8` action IDs.
 pub fn client_command_to_current(
@@ -345,6 +383,31 @@ pub fn play_to_current(
         let mut out = Vec::new();
         pkt.write_packet_data(&mut out, &CURRENT_MC_VERSION).ok()?;
         return Some(out);
+    }
+
+    if new_id == play::COMMAND_SUGGESTION.current() && version < JavaMinecraftVersion::V_1_13 {
+        return reencode::<SCommandSuggestion>(&mut payload, version);
+    }
+
+    if new_id == play::SET_BEACON.current() && version < JavaMinecraftVersion::V_1_20_2 {
+        return set_beacon_to_current(&mut payload, version);
+    }
+
+    if new_id == play::SET_JIGSAW_BLOCK.current() && version < JavaMinecraftVersion::V_1_20_3 {
+        return reencode::<SSetJigsawBlock>(&mut payload, version);
+    }
+
+    // Only the block position changed
+    if version < JavaMinecraftVersion::V_1_14 {
+        if new_id == play::BLOCK_ENTITY_TAG_QUERY.current() {
+            return reencode::<SBlockEntityTagQuery>(&mut payload, version);
+        }
+        if new_id == play::SET_COMMAND_BLOCK.current() {
+            return reencode::<SSetCommandBlock>(&mut payload, version);
+        }
+        if new_id == play::SET_STRUCTURE_BLOCK.current() {
+            return reencode::<SSetStructureBlock>(&mut payload, version);
+        }
     }
 
     if new_id == play::CHAT.current() && version < JavaMinecraftVersion::V_1_21_5 {

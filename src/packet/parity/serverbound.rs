@@ -11,7 +11,8 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use pumpkin_data::{
-    block_rotation::Rotation, item::Item, item_stack::ItemStack, packet::CURRENT_MC_VERSION,
+    block_rotation::Rotation, effect::StatusEffect, item::Item, item_stack::ItemStack,
+    packet::CURRENT_MC_VERSION,
 };
 use pumpkin_protocol::{
     ClientPacket, ConnectionState, ServerPacket, VarInt,
@@ -33,26 +34,7 @@ use crate::{
 };
 
 /// Wrong translations, with the first and last version they affect. A fix has to remove its entry.
-const KNOWN_DEVIATIONS: &[(&str, JavaMinecraftVersion, JavaMinecraftVersion)] = {
-    use JavaMinecraftVersion as V;
-    &[
-        // The block position keeps its layout from before 1.14
-        ("BLOCK_ENTITY_TAG_QUERY", V::V_1_13, V::V_1_13_2),
-        ("SET_COMMAND_BLOCK", V::V_1_13, V::V_1_13_2),
-        ("SET_STRUCTURE_BLOCK", V::V_1_13, V::V_1_13_2),
-        // A list of seen messages, read as an offset
-        ("CHAT_ACK", V::V_1_19_1, V::V_1_19_1),
-        // No id, and fields core does not expect
-        ("COMMAND_SUGGESTION", V::V_1_7_2, V::V_1_12_2),
-        // A recipe name (before 1.13 the client's own id), read as a display id
-        ("PLACE_RECIPE", V::V_1_12, V::V_1_21),
-        ("RECIPE_BOOK_SEEN_RECIPE", V::V_1_16_2, V::V_1_21),
-        // Effects are -1 instead of absent
-        ("SET_BEACON", V::V_1_13, V::V_1_18_2),
-        // The priorities are missing, before 1.16 also the target and joint
-        ("SET_JIGSAW_BLOCK", V::V_1_14, V::V_1_20_2),
-    ]
-};
+const KNOWN_DEVIATIONS: &[(&str, JavaMinecraftVersion, JavaMinecraftVersion)] = &[];
 
 /// Packets no sample covers, with the first and last version, and why.
 const UNCHECKED: &[(ids::PacketId, JavaMinecraftVersion, JavaMinecraftVersion)] = &[
@@ -366,7 +348,7 @@ fn samples(report: &mut Report) {
         SEEN_ADVANCEMENTS => SSeenAdvancement::OpenTab(Identifier::vanilla_static("story/root"));
         SEEN_ADVANCEMENTS => SSeenAdvancement::CloseTab;
         SELECT_TRADE => SSelectTrade { selected_slot: VarInt(3) };
-        SET_BEACON since V_1_19 => SSetBeacon {
+        SET_BEACON since V_1_20_2 => SSetBeacon {
             primary_effect: Some(VarInt(1)), secondary_effect: None,
         };
         SET_CARRIED_ITEM => SSetHeldItem { slot: 4 };
@@ -599,19 +581,25 @@ fn older_layouts(report: &mut Report) {
         );
     }
 
-    report.check_older(
-        "SET_BEACON",
-        play::SET_BEACON,
-        V::V_1_13..V::V_1_19,
-        &[1, 0xff, 0xff, 0xff, 0xff, 0x0f],
-        Some(encode(
-            &SSetBeacon {
-                primary_effect: Some(VarInt(1)),
-                secondary_effect: None,
-            },
-            CURRENT_MC_VERSION,
-        )),
-    );
+    // Haste, the third effect, and no second one
+    for (versions, client) in [
+        (V::V_1_13..V::V_1_19, &[3, 0xff, 0xff, 0xff, 0xff, 0x0f][..]),
+        (V::V_1_19..V::V_1_20_2, &[1, 3, 0]),
+    ] {
+        report.check_older(
+            "SET_BEACON",
+            play::SET_BEACON,
+            versions,
+            client,
+            Some(encode(
+                &SSetBeacon {
+                    primary_effect: Some(VarInt(i32::from(StatusEffect::HASTE.id))),
+                    secondary_effect: None,
+                },
+                CURRENT_MC_VERSION,
+            )),
+        );
+    }
 }
 
 /// Five stone in the stack layouts before 1.21.5, without NBT or components.
