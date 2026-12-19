@@ -1,4 +1,4 @@
-//! Regression tests for the tables `build.rs` derives step by step from 26.4 down to 1.14:
+//! Regression tests for the tables `build.rs` derives step by step from 26.4 down to 1.9:
 //! every version and entity, against the fields that version's own jar reports.
 
 use std::{
@@ -13,6 +13,13 @@ use serde::Deserialize;
 use super::{EntityDataTables, tables_for};
 
 const VERSIONS: &[(&str, V)] = &[
+    ("1_9", V::V_1_9),
+    ("1_10", V::V_1_10),
+    ("1_11", V::V_1_11),
+    ("1_11_1", V::V_1_11_1),
+    ("1_12", V::V_1_12),
+    ("1_13", V::V_1_13),
+    ("1_13_1", V::V_1_13_1),
     ("1_14", V::V_1_14),
     ("1_15", V::V_1_15),
     ("1_16", V::V_1_16),
@@ -75,6 +82,25 @@ const UNFILLED: &[&str] = &[
     "DATA_SADDLE_ID",
     "DATA_SWAG_ID",
     "SADDLED",
+    // TODO: the aggressive bit of the mob flags since 1.14
+    "AGGRESSIVE",
+    "ARMS_RAISED",
+    // TODO: kinds of one entity before 1.11, now their own entities
+    "GUARDIAN_FLAGS",
+    "HORSE_TYPE",
+    "SKELETON_TYPE",
+    // TODO: one particle since 1.13
+    "PARTICLE_PARAM_1",
+    "PARTICLE_PARAM_2",
+    "PARTICLE_TYPE",
+    // Equipment since 1.14
+    "HORSE_ARMOR",
+    // Zombie villagers are their own entity since 1.11
+    "DATA_CONVERTING_ID",
+    // Cats since 1.14
+    "ocelot.DATA_FLAGS_ID",
+    "ocelot.DATA_OWNERUUID_ID",
+    "ocelot.OCELOT_TYPE",
     // No longer sent to clients
     "ACTIVELY_TRAVELING",
     "DATA_ATTACH_POS_ID",

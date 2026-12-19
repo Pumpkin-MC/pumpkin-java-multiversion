@@ -127,6 +127,13 @@ const ENTITY_DATA_VERSIONS: &[(&str, bool)] = &[
     ("1_16", true),
     ("1_15", true),
     ("1_14", true),
+    ("1_13_1", true),
+    ("1_13", true),
+    ("1_12", true),
+    ("1_11_1", true),
+    ("1_11", true),
+    ("1_10", true),
+    ("1_9", true),
 ];
 
 /// Older serializer names with the same wire format, as 26.4 calls them.
@@ -159,6 +166,9 @@ const SERIALIZER_FALLBACKS: &[(&str, &str)] = &[
     ("cat_variant", "int"),
     // One mixed color instead of the particles
     ("particles", "int"),
+    ("optional_component", "string"),
+    ("optional_unsigned_int", "int"),
+    ("villager_data", "int"),
 ];
 
 /// Fields with another name in older versions.
@@ -234,6 +244,13 @@ fn fields_of<'a>(tracked: &'a HashMap<String, Vec<Field>>, entity: &str) -> Opti
         "zombified_piglin" => "zombie_pigman",
         _ if entity.ends_with("_chest_boat") || entity.ends_with("_chest_raft") => "chest_boat",
         _ if entity.ends_with("_boat") || entity.ends_with("_raft") => "boat",
+        // Types of one entity before 1.11, drowned new in 1.13 and cats split off in 1.14
+        "drowned" | "husk" | "zombie_villager" => "zombie",
+        "stray" | "wither_skeleton" => "skeleton",
+        "donkey" | "mule" | "skeleton_horse" | "zombie_horse" => "horse",
+        "elder_guardian" => "guardian",
+        "cat" => "ocelot",
+        "trader_llama" => "llama",
         _ => entity,
     };
     tracked

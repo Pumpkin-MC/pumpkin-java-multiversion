@@ -6,16 +6,18 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 
 use pumpkin_data::{
     entity::EntityType, meta_data_type::MetaDataType, packet::CURRENT_MC_VERSION,
-    particle::Particle,
+    particle::Particle, tracked_data, villager::VillagerProfession,
 };
 use pumpkin_protocol::{
     VarInt,
     codec::item_stack_seralizer::ItemStackSerializer,
     ser::{NetworkReadExt, NetworkReadSliceExt, NetworkWriteExt},
 };
-use pumpkin_util::version::JavaMinecraftVersion;
+use pumpkin_util::{translation::Locale, version::JavaMinecraftVersion};
 
-use crate::legacy::{LegacyWriteExt, particle::ParticleOptionsLayout};
+use crate::legacy::{
+    LegacyWriteExt, block_pos_to_version, particle::ParticleOptionsLayout, text::to_legacy_string,
+};
 use crate::remap::painting_variant_id_remap::remap_painting_variant_id_for_version;
 use crate::translate::{
     block::remap_state,
@@ -35,8 +37,15 @@ include!(concat!(env!("OUT_DIR"), "/entity_data.rs"));
 
 eras! {
     pub enum EntityDataFormat {
-        // TODO: field ids before 1.14
+        // TODO: data watcher objects before 1.9
         Unsupported = V_1_7_2,
+        V1_9 = V_1_9,
+        V1_10 = V_1_10,
+        V1_11 = V_1_11,
+        V1_11_1 = V_1_11_1,
+        V1_12 = V_1_12,
+        V1_13 = V_1_13,
+        V1_13_1 = V_1_13_1,
         V1_14 = V_1_14,
         V1_15 = V_1_15,
         V1_16 = V_1_16,
@@ -68,6 +77,13 @@ fn tables_for(version: JavaMinecraftVersion) -> Option<&'static EntityDataTables
     use EntityDataFormat as F;
     Some(match EntityDataFormat::of(version) {
         F::Unsupported | F::V26_4 => return None,
+        F::V1_9 => &ENTITY_DATA_1_9,
+        F::V1_10 => &ENTITY_DATA_1_10,
+        F::V1_11 => &ENTITY_DATA_1_11,
+        F::V1_11_1 => &ENTITY_DATA_1_11_1,
+        F::V1_12 => &ENTITY_DATA_1_12,
+        F::V1_13 => &ENTITY_DATA_1_13,
+        F::V1_13_1 => &ENTITY_DATA_1_13_1,
         F::V1_14 => &ENTITY_DATA_1_14,
         F::V1_15 => &ENTITY_DATA_1_15,
         F::V1_16 => &ENTITY_DATA_1_16,
@@ -201,6 +217,62 @@ fn write_component(
     out.write_component_legacy(&component, &version).ok()
 }
 
+/// A custom name as plain text with `§` codes before 1.13, empty without one.
+fn write_legacy_name(
+    read: &mut &[u8],
+    version: JavaMinecraftVersion,
+    out: &mut Vec<u8>,
+) -> Option<()> {
+    let name = if read.get_bool().ok()? {
+        let name = read.get_component(&CURRENT_MC_VERSION).ok()?;
+        to_legacy_string(&name, &version, Locale::EnUs)
+    } else {
+        String::new()
+    };
+    out.write_string(&name).ok()
+}
+
+fn write_block_pos(
+    read: &mut &[u8],
+    version: JavaMinecraftVersion,
+    out: &mut Vec<u8>,
+) -> Option<()> {
+    let packed = read.get_i64_be().ok()?;
+    out.write_i64_be(block_pos_to_version(packed, &version))
+        .ok()
+}
+
+/// A block state id in entity data: block id and metadata swapped before 1.13, unlike in
+/// chunks.
+fn entity_block_state(state: u32, version: JavaMinecraftVersion) -> u32 {
+    let state = remap_state(state, version);
+    if version < JavaMinecraftVersion::V_1_13 {
+        state >> 4 | (state & 0xF) << 12
+    } else {
+        state
+    }
+}
+
+/// The profession of villagers before 1.14.
+fn legacy_profession(profession: i32) -> i32 {
+    const FARMER: i32 = 0;
+    const LIBRARIAN: i32 = 1;
+    const PRIEST: i32 = 2;
+    const BLACKSMITH: i32 = 3;
+    const BUTCHER: i32 = 4;
+    const NITWIT: i32 = 5;
+
+    use VillagerProfession as P;
+    match P::from_i32(profession).unwrap_or(P::None) {
+        P::Farmer | P::Fisherman | P::Fletcher | P::Shepherd => FARMER,
+        P::Cartographer | P::Librarian => LIBRARIAN,
+        P::Cleric => PRIEST,
+        P::Armorer | P::Mason | P::Toolsmith | P::Weaponsmith => BLACKSMITH,
+        P::Butcher | P::Leatherworker => BUTCHER,
+        P::None | P::Nitwit => NITWIT,
+    }
+}
+
 /// 26.4 pose id as the client's. Poses it lacks become standing.
 fn remap_pose(pose: i32, version: JavaMinecraftVersion) -> i32 {
     const STANDING: i32 = 0;
@@ -314,9 +386,14 @@ fn write_value(
     match serializer {
         id if id == M::BYTE.id || id == M::BOOLEAN.id => copy(read, 1, out),
         id if id == M::FLOAT.id => copy(read, 4, out),
-        id if id == M::BLOCK_POS.id => copy(read, 8, out),
+        id if id == M::BLOCK_POS.id => write_block_pos(read, version, out),
         id if id == M::ROTATIONS.id || id == M::VECTOR3.id => copy(read, 12, out),
         id if id == M::QUATERNION.id => copy(read, 16, out),
+        // The entity a firework is attached to, 0 for none
+        id if id == M::OPTIONAL_UNSIGNED_INT.id && version < JavaMinecraftVersion::V_1_14 => {
+            let value = read.get_var_int().ok()?.0;
+            out.write_var_int(&VarInt((value - 1).max(0))).ok()
+        }
         id if id == M::INT.id
             || id == M::DIRECTION.id
             || id == M::OPTIONAL_UNSIGNED_INT.id
@@ -340,10 +417,15 @@ fn write_value(
             out.write_var_int(&VarInt(pose)).ok()
         }
         id if id == M::COMPONENT.id => write_component(read, version, out),
+        id if id == M::OPTIONAL_COMPONENT.id && version < JavaMinecraftVersion::V_1_13 => {
+            write_legacy_name(read, version, out)
+        }
         id if id == M::OPTIONAL_COMPONENT.id => {
             copy_optional(read, out, |r, o| write_component(r, version, o))
         }
-        id if id == M::OPTIONAL_BLOCK_POS.id => copy_optional(read, out, |r, o| copy(r, 8, o)),
+        id if id == M::OPTIONAL_BLOCK_POS.id => {
+            copy_optional(read, out, |r, o| write_block_pos(r, version, o))
+        }
         id if id == M::OPTIONAL_LIVING_ENTITY_REFERENCE.id => {
             copy_optional(read, out, |r, o| copy(r, 16, o))
         }
@@ -356,7 +438,7 @@ fn write_value(
         // 0 is empty, so no remap needed
         id if id == M::BLOCK_STATE.id || id == M::OPTIONAL_BLOCK_STATE.id => {
             let state = read.get_var_int().ok()?.0 as u32;
-            out.write_var_int(&VarInt(remap_state(state, version) as i32))
+            out.write_var_int(&VarInt(entity_block_state(state, version) as i32))
                 .ok()
         }
         id if id == M::ITEM_STACK.id => {
@@ -374,6 +456,13 @@ fn write_value(
                 write_particle(read, version, out)?;
             }
             Some(())
+        }
+        id if id == M::VILLAGER_DATA.id && version < JavaMinecraftVersion::V_1_14 => {
+            read.get_var_int().ok()?; // type
+            let profession = read.get_var_int().ok()?.0;
+            read.get_var_int().ok()?; // level
+            out.write_var_int(&VarInt(legacy_profession(profession)))
+                .ok()
         }
         // Type and profession are built-in registries that kept their order
         id if id == M::VILLAGER_DATA.id => {
@@ -398,6 +487,37 @@ fn write_value(
         }
         // TODO: resolvable profiles and inline painting variants
         _ => None,
+    }
+}
+
+/// Changes numbers that had another meaning in fields of the same type.
+fn adjust_meaning(entity: &str, index: u8, version: JavaMinecraftVersion, value: &mut [u8]) {
+    const WITHOUT_PUMPKIN: u8 = 16;
+    const UNDYED: u8 = 16;
+    const PURPLE: u8 = 10;
+
+    let [value] = value else {
+        return;
+    };
+    if version < JavaMinecraftVersion::V_1_13 {
+        // Dye damage, which counts from black
+        if entity == "wolf" && index == tracked_data::wolf::DATA_COLLAR_COLOR.id.0 {
+            *value = 15_u8.saturating_sub(*value);
+        }
+        // Undyed shulkers were purple
+        if entity == "shulker"
+            && index == tracked_data::shulker::DATA_COLOR_ID.id.0
+            && *value == UNDYED
+        {
+            *value = PURPLE;
+        }
+    }
+    // The bit for wearing a pumpkin since
+    if version < JavaMinecraftVersion::V_1_11
+        && entity == "snow_golem"
+        && index == tracked_data::snow_golem::DATA_PUMPKIN_ID.id.0
+    {
+        *value ^= WITHOUT_PUMPKIN;
     }
 }
 
@@ -438,6 +558,7 @@ pub fn set_entity_data_from_current(
         if field == u8::MAX || client_serializer < 0 {
             continue;
         }
+        adjust_meaning(name, index, version, &mut value);
         out.push(field);
         out.write_var_int(&VarInt(i32::from(client_serializer)))
             .ok()?;
@@ -452,7 +573,7 @@ mod waterfall;
 
 #[cfg(test)]
 mod tests {
-    use pumpkin_data::{item::Item, item_stack::ItemStack, tracked_data};
+    use pumpkin_data::{item::Item, item_stack::ItemStack};
     use pumpkin_util::text::TextComponent;
 
     use super::*;
@@ -463,6 +584,151 @@ mod tests {
         out.push(index);
         out.write_var_int(&VarInt(serializer.id)).unwrap();
         out.extend_from_slice(value);
+    }
+
+    #[test]
+    fn sheep_show_their_wool_before_1_14() {
+        let wool = tracked_data::sheep::DATA_WOOL_ID;
+        // Sheared and red
+        let entries = [(wool.id.0, MetaDataType::BYTE, vec![0x1E])];
+        for (version, field) in [
+            (JavaMinecraftVersion::V_1_9, 12),
+            (JavaMinecraftVersion::V_1_9_3, 12),
+            (JavaMinecraftVersion::V_1_10, 13),
+            (JavaMinecraftVersion::V_1_12_2, 13),
+            (JavaMinecraftVersion::V_1_13_2, 13),
+        ] {
+            assert_eq!(
+                translated(&EntityType::SHEEP, &entries, version),
+                [field, 0, 0x1E, u8::MAX],
+                "{version}"
+            );
+        }
+    }
+
+    #[test]
+    fn numbers_keep_their_meaning_before_1_13() {
+        use JavaMinecraftVersion as V;
+        use tracked_data::{shulker, snow_golem, wolf};
+        for (entity, field, serializer, current, version, expected) in [
+            // Red by dye id and by dye damage
+            (
+                &EntityType::WOLF,
+                wolf::DATA_COLLAR_COLOR,
+                1,
+                14,
+                V::V_1_13_2,
+                14,
+            ),
+            (
+                &EntityType::WOLF,
+                wolf::DATA_COLLAR_COLOR,
+                1,
+                14,
+                V::V_1_12_2,
+                1,
+            ),
+            (
+                &EntityType::SHULKER,
+                shulker::DATA_COLOR_ID,
+                0,
+                16,
+                V::V_1_13_2,
+                16,
+            ),
+            (
+                &EntityType::SHULKER,
+                shulker::DATA_COLOR_ID,
+                0,
+                16,
+                V::V_1_12_2,
+                10,
+            ),
+            (
+                &EntityType::SHULKER,
+                shulker::DATA_COLOR_ID,
+                0,
+                4,
+                V::V_1_12_2,
+                4,
+            ),
+            (
+                &EntityType::SNOW_GOLEM,
+                snow_golem::DATA_PUMPKIN_ID,
+                0,
+                16,
+                V::V_1_11,
+                16,
+            ),
+            (
+                &EntityType::SNOW_GOLEM,
+                snow_golem::DATA_PUMPKIN_ID,
+                0,
+                16,
+                V::V_1_10,
+                0,
+            ),
+            (
+                &EntityType::SNOW_GOLEM,
+                snow_golem::DATA_PUMPKIN_ID,
+                0,
+                0,
+                V::V_1_10,
+                16,
+            ),
+        ] {
+            let entries = [(field.id.0, field.r#type, vec![current])];
+            let data = translated(entity, &entries, version);
+            assert_eq!(data[1..], [serializer, expected, u8::MAX], "{version}");
+        }
+    }
+
+    #[test]
+    fn values_before_1_14_use_the_old_formats() {
+        // Custom name
+        let mut name = vec![1];
+        name.extend_from_slice(&TextComponent::text("Bob").encode());
+        let entries = [(2, MetaDataType::OPTIONAL_COMPONENT, name)];
+        assert_eq!(
+            translated(&EntityType::COW, &entries, JavaMinecraftVersion::V_1_12_2),
+            [2, 3, 3, b'B', b'o', b'b', u8::MAX]
+        );
+        let entries = [(2, MetaDataType::OPTIONAL_COMPONENT, vec![0])];
+        assert_eq!(
+            translated(&EntityType::COW, &entries, JavaMinecraftVersion::V_1_12_2),
+            [2, 3, 0, u8::MAX]
+        );
+        // A librarian as the plain number
+        assert_eq!(legacy_profession(VillagerProfession::Librarian as i32), 1);
+        // Red sand: block 12 with metadata 1
+        let red_sand = u32::from(pumpkin_data::Block::RED_SAND.default_state.id.as_u16());
+        assert_eq!(
+            entity_block_state(red_sand, JavaMinecraftVersion::V_1_12_2),
+            12 | 1 << 12
+        );
+    }
+
+    #[test]
+    fn variants_of_one_older_entity_keep_their_fields() {
+        // Husks and donkeys are zombies and horses in 1.10
+        for (entity, older) in [
+            (&EntityType::HUSK, &EntityType::ZOMBIE),
+            (&EntityType::DROWNED, &EntityType::ZOMBIE),
+            (&EntityType::WITHER_SKELETON, &EntityType::SKELETON),
+            (&EntityType::DONKEY, &EntityType::HORSE),
+        ] {
+            use crate::translate::entity::remap_living_mob_type_for_version;
+            let version = JavaMinecraftVersion::V_1_10;
+            assert_eq!(
+                remap_living_mob_type_for_version(entity.id, version),
+                remap_living_mob_type_for_version(older.id, version)
+            );
+            let health = [(9, MetaDataType::FLOAT, vec![0x41, 0x20, 0, 0])];
+            assert_eq!(
+                translated(entity, &health, version),
+                [7, 2, 0x41, 0x20, 0, 0, u8::MAX]
+            );
+        }
     }
 
     #[test]
