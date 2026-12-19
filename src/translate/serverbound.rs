@@ -449,10 +449,10 @@ pub fn play_to_current(
         // CHANGE_DESTROY_DIRECTION became status 1 in 26.3, CANCEL_USE_ITEM status 7 in 26.4
         let mut new_status = status;
         if version < JavaMinecraftVersion::V_26_3 && new_status.0 >= 1 {
-            new_status.0 += 1;
+            new_status.0 = new_status.0.checked_add(1)?;
         }
         if new_status.0 >= 7 {
-            new_status.0 += 1;
+            new_status.0 = new_status.0.checked_add(1)?;
         }
         let mut out = Vec::new();
         let _ = out.write_var_int(&new_status);
@@ -590,6 +590,20 @@ mod tests {
         assert_eq!(status(6, v26_3), Some(6));
         assert_eq!(status(7, v26_3), Some(8));
         assert_eq!(status(8, v26_3), Some(9));
+    }
+
+    #[test]
+    fn player_action_status_overflow_is_not_translated() {
+        // Status i32::MAX, block position 0, face 1, sequence 0
+        let payload = [0xff, 0xff, 0xff, 0xff, 7, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0];
+        for version in [V1_21_11, JavaMinecraftVersion::V_26_3] {
+            assert_eq!(
+                play_to_current(play::PLAYER_ACTION.current(), &payload, version, || {
+                    (0.0, 0.0)
+                }),
+                None
+            );
+        }
     }
 
     #[test]
