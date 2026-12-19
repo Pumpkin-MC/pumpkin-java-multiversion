@@ -116,6 +116,17 @@ const ENTITY_DATA_VERSIONS: &[(&str, bool)] = &[
     ("1_21_4", false),
     ("1_21_2", false),
     ("1_21", false),
+    ("1_20_5", true),
+    ("1_20_3", true),
+    ("1_20_2", true),
+    ("1_19_4", true),
+    ("1_19_3", true),
+    ("1_19", true),
+    ("1_17", true),
+    ("1_16_2", true),
+    ("1_16", true),
+    ("1_15", true),
+    ("1_14", true),
 ];
 
 /// Older serializer names with the same wire format, as 26.4 calls them.
@@ -137,14 +148,49 @@ const SERIALIZER_RENAMES: &[(&str, &str)] = &[
     ("quaternionf", "quaternion"),
     ("profile", "resolvable_profile"),
     ("arm", "humanoid_arm"),
+    ("nbt_compound", "compound_tag"),
+];
+
+/// What held the values of a serializer in versions without it. The translator writes those
+/// values for the older one.
+const SERIALIZER_FALLBACKS: &[(&str, &str)] = &[
+    ("humanoid_arm", "byte"),
+    ("optional_block_state", "block_state"),
+    ("cat_variant", "int"),
+    // One mixed color instead of the particles
+    ("particles", "int"),
+];
+
+/// Fields with another name in older versions.
+const FIELD_RENAMES: &[(&str, &str)] = &[
+    ("MAIN_ARM_ID", "MAIN_ARM"),
+    ("PLAYER_MODE_CUSTOMIZATION_ID", "PLAYER_MODEL_PARTS"),
+    ("VARIANT", "TYPE"),
+    ("VARIANT", "RABBIT_TYPE"),
+    ("PARTICLE", "PARTICLE_ID"),
+    ("BLOCK_OFFSET", "CUSTOM_BLOCK_OFFSET"),
+    ("DATA_EFFECT_PARTICLES", "DATA_EFFECT_COLOR_ID"),
+    (
+        "DATA_TRANSFORMATION_INTERPOLATION_START_DELTA_TICKS_ID",
+        "DATA_INTERPOLATION_START_DELTA_TICKS_ID",
+    ),
+    (
+        "DATA_TRANSFORMATION_INTERPOLATION_DURATION_ID",
+        "DATA_INTERPOLATION_DURATION_ID",
+    ),
+    ("DATA_VARIANT_ID", "DATA_TYPE_ID"),
+    ("MOISTNESS_LEVEL", "MOISNTESS_LEVEL"),
 ];
 
 /// 26.1 fields 1.21.11 lacks, besides those with serializers it lacks. The rest keep their order.
 /// TODO more Versions may add fields, but 26.1 is the only one that removed any
 const FIELDS_ADDED_IN_26_1: &[&str] = &["AGE_LOCKED", "DATA_VILLAGER_DATA_FINALIZED"];
 
-/// Base `Entity` fields, the same in every version with tracked data.
+/// Fields of `Entity` itself, which every entity starts with.
 const BASE_FIELDS: u8 = 8;
+
+/// An entity of every version, for the base fields of entities a version lacks.
+const BASE_ENTITY: &str = "cow";
 
 struct Field {
     name: String,
@@ -181,6 +227,29 @@ fn load_tracked(folder: &str) -> HashMap<String, Vec<Field>> {
         .collect()
 }
 
+/// The fields of `entity`, or of the entity it was in versions without it.
+fn fields_of<'a>(tracked: &'a HashMap<String, Vec<Field>>, entity: &str) -> Option<&'a [Field]> {
+    let older = match entity {
+        "splash_potion" | "lingering_potion" => "potion",
+        "zombified_piglin" => "zombie_pigman",
+        _ if entity.ends_with("_chest_boat") || entity.ends_with("_chest_raft") => "chest_boat",
+        _ if entity.ends_with("_boat") || entity.ends_with("_raft") => "boat",
+        _ => entity,
+    };
+    tracked
+        .get(entity)
+        .or_else(|| tracked.get(older))
+        .map(Vec::as_slice)
+}
+
+/// Client id of a serializer, or of the one that held its values before.
+fn serializer_id(serializers: &HashMap<String, i64>, name: &str) -> Option<i64> {
+    serializers.get(name).copied().or_else(|| {
+        let (_, older) = SERIALIZER_FALLBACKS.iter().find(|(new, _)| *new == name)?;
+        serializers.get(*older).copied()
+    })
+}
+
 fn load_serializers(folder: &str) -> HashMap<String, i64> {
     let path = meta_data_type_path(folder);
     let json: HashMap<String, i64> =
@@ -202,14 +271,17 @@ fn step_fields(
         return newer
             .iter()
             .filter_map(|n| {
-                let o = older
-                    .iter()
-                    .find(|o| o.name == n.name && o.serializer == n.serializer)?;
+                let serializer = serializer_id(older_serializers, &n.serializer)?;
+                let o = older.iter().find(|o| {
+                    (o.name == n.name
+                        || FIELD_RENAMES.contains(&(n.name.as_str(), o.name.as_str())))
+                        && older_serializers.get(&o.serializer) == Some(&serializer)
+                })?;
                 Some((n.id, o.id))
             })
             .collect();
     }
-    // Mojang to Yarn names (26.1 to 1.21.11): only added fields differ
+    // Between Mojang and Yarn names (26.1 to 1.21.11, 1.21 to 1.20.5): only added fields differ
     let kept: Vec<_> = newer
         .iter()
         .filter(|n| {
@@ -223,7 +295,7 @@ fn step_fields(
                 .iter()
                 .zip(older)
                 .all(|(n, o)| n.serializer == o.serializer),
-        "entity data of {entity} does not line up between 26.1 and 1.21.11"
+        "entity data of {entity} does not line up between Mojang and Yarn names"
     );
     kept.iter().zip(older).map(|(n, o)| (n.id, o.id)).collect()
 }
@@ -254,26 +326,25 @@ fn entity_data_tables() -> String {
         let older_serializers = load_serializers(folder);
         for entity in &entities {
             let ids = state.get_mut(entity.as_str()).unwrap();
-            match (newer.get(entity), older.get(entity)) {
-                (Some(n), Some(o)) => {
-                    let step =
-                        step_fields(n, o, newer_mojang == mojang, &older_serializers, entity);
-                    for id in ids.iter_mut() {
-                        *id = id.and_then(|id| step.get(&id).copied());
-                    }
-                }
+            let step = |n, o| step_fields(n, o, newer_mojang == mojang, &older_serializers, entity);
+            let (step, count) = match (fields_of(&newer, entity), fields_of(&older, entity)) {
+                (Some(n), Some(o)) => (step(n, o), usize::MAX),
                 // The client spawns another entity; only the base fields carry over
-                _ => {
-                    for (i, id) in ids.iter_mut().enumerate() {
-                        *id = id.filter(|_| i < usize::from(BASE_FIELDS));
-                    }
-                }
+                _ => (
+                    step(&newer[BASE_ENTITY], &older[BASE_ENTITY]),
+                    usize::from(BASE_FIELDS),
+                ),
+            };
+            for (i, id) in ids.iter_mut().enumerate() {
+                *id = id
+                    .filter(|_| i < count)
+                    .and_then(|id| step.get(&id).copied());
             }
         }
 
         let serializers: Vec<i64> = current_serializer_names
             .iter()
-            .map(|(name, _)| older_serializers.get(*name).copied().unwrap_or(-1))
+            .map(|(name, _)| serializer_id(&older_serializers, name).unwrap_or(-1))
             .collect();
         let _ = write!(
             out,
