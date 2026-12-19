@@ -5,10 +5,10 @@ use pumpkin_util::version::JavaMinecraftVersion;
 use crate::legacy::ids;
 use crate::remap;
 use crate::translate::{
-    advancement, animation, attribute, block, chat, chunk, commands, effect, entity, entity_data,
-    explosion, game_event, inventory, light, login, movement, particle, player_info, player_spawn,
-    plugin_message, recipe, registry, resource_pack, serverbound, sound, tags, team, time,
-    transfer,
+    advancement, animation, attribute, block, chat, chat_message, chunk, commands, effect, entity,
+    entity_data, explosion, game_event, inventory, light, login, movement, particle, player_info,
+    player_spawn, plugin_message, recipe, registry, resource_pack, serverbound, sound, tags, team,
+    time, transfer,
 };
 
 type PayloadTranslator = fn(&[u8], JavaMinecraftVersion) -> Option<Vec<u8>>;
@@ -472,6 +472,8 @@ impl PacketTranslator {
                 player_info::player_info_remove_packet_from_current
             }
             id if id == play::SYSTEM_CHAT.current() => chat::system_chat_from_current,
+            id if id == play::PLAYER_CHAT.current() => chat_message::player_chat_from_current,
+            id if id == play::DISGUISED_CHAT.current() => chat_message::disguised_chat_from_current,
             id if id == play::SET_CURSOR_ITEM.current() => {
                 inventory::set_cursor_item_packet_from_current
             }

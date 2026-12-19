@@ -46,6 +46,7 @@ pub(crate) mod attribute;
 pub(crate) mod biome;
 pub(crate) mod block;
 pub(crate) mod chat;
+pub(crate) mod chat_message;
 pub mod chunk;
 pub(crate) mod commands;
 pub(crate) mod effect;

@@ -10,7 +10,7 @@ use pumpkin_protocol::{
     },
     ser::{NetworkReadExt, NetworkReadSliceExt, NetworkWriteExt},
 };
-use pumpkin_util::version::JavaMinecraftVersion;
+use pumpkin_util::{text::TextComponent, version::JavaMinecraftVersion};
 
 use crate::legacy::{LegacyWriteExt, ids};
 use crate::translate::nbt::split_network_nbt;
@@ -60,7 +60,15 @@ pub fn system_chat_from_current(
 ) -> Option<(i32, Vec<u8>)> {
     let content = payload.get_component(&CURRENT_MC_VERSION).ok()?;
     let overlay = payload.get_bool().ok()?;
+    system_chat_for_version(&content, overlay, version)
+}
 
+/// `content` as the client's `SYSTEM_CHAT` or `CHAT`, as `(client packet id, payload)`.
+pub fn system_chat_for_version(
+    content: &TextComponent,
+    overlay: bool,
+    version: JavaMinecraftVersion,
+) -> Option<(i32, Vec<u8>)> {
     if version <= JavaMinecraftVersion::V_1_7_6 && overlay {
         return None;
     }
@@ -75,7 +83,7 @@ pub fn system_chat_from_current(
     }
 
     let mut out = Vec::new();
-    out.write_component_legacy(&content, &version).ok()?;
+    out.write_component_legacy(content, &version).ok()?;
     if version >= JavaMinecraftVersion::V_1_19_1 {
         out.write_bool(overlay).ok()?;
     } else if version >= JavaMinecraftVersion::V_1_19 {
@@ -405,7 +413,6 @@ mod tests {
         NumberFormat,
         java::client::play::{CUpdateObjectives, CUpdateScore, Mode, RenderType},
     };
-    use pumpkin_util::text::TextComponent;
 
     use super::*;
 
