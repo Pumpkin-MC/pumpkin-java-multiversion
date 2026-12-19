@@ -199,6 +199,8 @@ fn decorate(
         "team_msg_command_outgoing" => {
             TextComponent::translate("chat.type.team.sent", [target, sender, content])
         }
+        // Core's own type: the message is already decorated and has no sender
+        "raw" => content,
         "emote_command" => TextComponent::translate("chat.type.emote", [sender, content]),
         _ => TextComponent::translate("chat.type.text", [sender, content]),
     }
@@ -431,6 +433,35 @@ mod tests {
 
         let current = filtered_chat(CHAT, None, FilterType::FullyFiltered);
         assert!(player_chat_from_current(&current, version).is_none());
+    }
+
+    #[test]
+    fn raw_messages_stay_as_they_are() {
+        let names = registry::current_names("chat_type").unwrap();
+        let id = names.iter().position(|name| *name == "raw").unwrap();
+        let chat_type = VarInt(id as i32 + 1);
+        let content = TextComponent::text("<Steve> hi");
+        let sender = TextComponent::text("");
+        let packet = CDisguisedChatMessage::new(&content, chat_type, &sender, None);
+        let mut current = Vec::new();
+        packet
+            .write_packet_data(&mut current, &CURRENT_MC_VERSION)
+            .unwrap();
+
+        let version = JavaMinecraftVersion::V_1_16_4;
+        let (_, out) = disguised_chat_from_current(&current, version).unwrap();
+        let json = out.as_slice().get_str_borrowed().unwrap().to_owned();
+        assert!(json.contains("<Steve> hi"), "{json}");
+        assert!(!json.contains("chat.type"), "{json}");
+
+        // Clients that decorate themselves have the type; it is the last one
+        for &version in crate::legacy::KNOWN_VERSIONS {
+            if version >= JavaMinecraftVersion::V_1_19_3
+                && let Some(remap) = registry::id_remap("chat_type", version, "chat")
+            {
+                assert_eq!(remap.get(id as u32), remap.client_len - 1, "{version}");
+            }
+        }
     }
 
     #[test]
