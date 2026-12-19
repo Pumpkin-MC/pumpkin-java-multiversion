@@ -420,7 +420,7 @@ pub fn play_to_current(
         return Some(out);
     }
 
-    // PLAYER_ACTION (26.3 shifted statuses above 0 by one)
+    // PLAYER_ACTION: statuses as 26.4 orders them
     if new_id == play::PLAYER_ACTION.current() {
         let format = PlayerActionFormat::of(version);
         let status = if format >= PlayerActionFormat::V1_9 {
@@ -446,11 +446,14 @@ pub fn play_to_current(
         } else {
             VarInt(0)
         };
-        let new_status = if status.0 >= 1 {
-            VarInt(status.0 + 1)
-        } else {
-            status
-        };
+        // CHANGE_DESTROY_DIRECTION became status 1 in 26.3, CANCEL_USE_ITEM status 7 in 26.4
+        let mut new_status = status;
+        if version < JavaMinecraftVersion::V_26_3 && new_status.0 >= 1 {
+            new_status.0 = new_status.0.checked_add(1)?;
+        }
+        if new_status.0 >= 7 {
+            new_status.0 = new_status.0.checked_add(1)?;
+        }
         let mut out = Vec::new();
         let _ = out.write_var_int(&new_status);
         out.extend_from_slice(&pos_bytes);
@@ -561,6 +564,46 @@ mod tests {
         );
         // The plain interact after an interact-at is dropped
         assert_eq!(interact_to_current(&[5, 0, 0, 0], V1_21_11), None);
+    }
+
+    #[test]
+    fn player_action_statuses_follow_26_4() {
+        // Status, block position 0, face 1, sequence 0
+        let status = |status: u8, version| {
+            let payload = [status, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0];
+            play_to_current(play::PLAYER_ACTION.current(), &payload, version, || {
+                (0.0, 0.0)
+            })
+            .map(|out| out[0])
+        };
+        // Start destroy block keeps 0; release use item and swap shift past the statuses 26.3
+        // and 26.4 added
+        assert_eq!(status(0, V1_21_11), Some(0));
+        assert_eq!(status(1, V1_21_11), Some(2));
+        assert_eq!(status(2, V1_21_11), Some(3));
+        assert_eq!(status(5, V1_21_11), Some(6));
+        assert_eq!(status(6, V1_21_11), Some(8));
+        let v26_3 = JavaMinecraftVersion::V_26_3;
+        // Aborting a dig must not arrive as finishing it
+        assert_eq!(status(2, v26_3), Some(2));
+        assert_eq!(status(3, v26_3), Some(3));
+        assert_eq!(status(6, v26_3), Some(6));
+        assert_eq!(status(7, v26_3), Some(8));
+        assert_eq!(status(8, v26_3), Some(9));
+    }
+
+    #[test]
+    fn player_action_status_overflow_is_not_translated() {
+        // Status i32::MAX, block position 0, face 1, sequence 0
+        let payload = [0xff, 0xff, 0xff, 0xff, 7, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0];
+        for version in [V1_21_11, JavaMinecraftVersion::V_26_3] {
+            assert_eq!(
+                play_to_current(play::PLAYER_ACTION.current(), &payload, version, || {
+                    (0.0, 0.0)
+                }),
+                None
+            );
+        }
     }
 
     #[test]
