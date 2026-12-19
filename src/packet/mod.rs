@@ -1,5 +1,7 @@
 use pumpkin_util::version::JavaMinecraftVersion;
 
+#[cfg(test)]
+mod parity;
 pub mod translator;
 
 /// Returns whether a given Java edition version is supported by this multiversion plugin.
