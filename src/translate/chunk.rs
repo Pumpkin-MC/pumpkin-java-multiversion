@@ -34,12 +34,12 @@ eras! {
         V1_21_5 = V_1_21_5,
         /// Padding dropped.
         V1_21_6 = V_1_21_6,
-        /// Fluid count per section; same as 26.4.
+        /// Fluid count per section. 26.4 also has a biome per block instead of per 4x4x4 cell.
         V26_1 = V_26_1,
     }
 }
 
-/// 26.4 chunk for `version` (`1.7.2` - `26.2`).
+/// 26.4 chunk for `version` (`1.7.2` - `26.3`).
 pub fn chunk_from_current(mut payload: &[u8], version: JavaMinecraftVersion) -> Option<Vec<u8>> {
     let format = ChunkFormat::of(version);
     if format < ChunkFormat::V1_18 {
@@ -107,7 +107,7 @@ fn count_sections(read: &mut &[u8]) -> Option<usize> {
         let _ = read.get_i16_be().ok()?;
         let _ = read.get_i16_be().ok()?;
         let _ = palette::unpack(read, 4096, 8, |id| id)?;
-        let _ = palette::unpack(read, 64, 3, |id| id)?;
+        let _ = palette::unpack(read, 4096, 8, |id| id)?;
         n += 1;
     }
     Some(n)
@@ -131,7 +131,7 @@ fn decode_sections(mut data: &[u8], version: JavaMinecraftVersion) -> Option<Vec
         let block_count = data.get_i16_be().ok()?;
         let _fluid_count = data.get_i16_be().ok()?;
         let states = palette::unpack(&mut data, 4096, 8, |id| block::remap_state(id, version))?;
-        let biomes = palette::unpack(&mut data, 64, 3, |id| biome_remap.get(id))?;
+        let biomes = palette::read_biome_cells(&mut data, |id| biome_remap.get(id))?;
         out.push(DecodedSection {
             block_count,
             states,
@@ -594,7 +594,7 @@ fn heightmaps(
     Some(())
 }
 
-/// Per section: block count, fluid count, block states, biomes.
+/// Per section: block count, fluid count, block states, biomes. Biomes are per block since 26.4.
 fn sections(
     mut data: &[u8],
     format: ChunkFormat,
@@ -608,12 +608,7 @@ fn sections(
         direct_bits: block::direct_bits(version),
         remap: |id| block::remap_state(id, version),
     };
-    let biomes = Container {
-        entries: 64,
-        max_indirect_bits: 3,
-        direct_bits: biome_remap.direct_bits(),
-        remap: |id| biome_remap.get(id),
-    };
+    let biome_bits = biome_remap.direct_bits();
 
     let mut out = Vec::with_capacity(data.len());
     let mut storage_len_bytes = 0;
@@ -624,7 +619,9 @@ fn sections(
             out.write_i16_be(fluid_count).ok()?;
         }
         let block_longs = palette::translate(&mut data, &mut out, &blocks, palette_format)?;
-        let biome_longs = palette::translate(&mut data, &mut out, &biomes, palette_format)?;
+        let biomes = palette::read_biome_cells(&mut data, |id| biome_remap.get(id))?;
+        let biome_longs =
+            palette::write_biome_cells(&mut out, &biomes, biome_bits, palette_format)?;
         storage_len_bytes +=
             VarInt(block_longs as i32).written_size() + VarInt(biome_longs as i32).written_size();
     }
@@ -659,6 +656,8 @@ mod tests {
 
     struct Ids<'a> {
         fluid_count: bool,
+        /// Biomes per section.
+        biomes: usize,
         block: &'a dyn Fn(u32) -> u32,
         biome: &'a dyn Fn(u32) -> u32,
         block_entity: &'a dyn Fn(u32) -> u32,
@@ -674,7 +673,7 @@ mod tests {
             }
             for (ids_in, map, entries, bits) in [
                 (blocks, ids.block, 4096usize, 4u8),
-                (biomes, ids.biome, 64, 1),
+                (biomes, ids.biome, ids.biomes, 1),
             ] {
                 if ids_in.len() == 1 {
                     data.write_u8(0).unwrap();
@@ -687,7 +686,15 @@ mod tests {
                     data.write_var_int(&VarInt(map(id) as i32)).unwrap();
                 }
                 for i in 0..entries.div_ceil(64 / bits as usize) {
-                    data.write_i64_be(i as i64 * 0x0101).unwrap();
+                    // Blocks vary, biomes are split at y 8
+                    let long = if bits == 1 {
+                        let upper = if entries == 64 { 0xffff_ffff << 32 } else { -1 };
+                        let is_upper = entries == 64 || i >= 32;
+                        if is_upper { upper } else { 0 }
+                    } else {
+                        i as i64 * 0x0101
+                    };
+                    data.write_i64_be(long).unwrap();
                 }
             }
         }
@@ -718,24 +725,34 @@ mod tests {
     }
 
     #[test]
-    fn chunk_1_21_11_drops_fluid_count_and_remaps_ids() {
-        let version = JavaMinecraftVersion::V_1_21_11;
+    fn sections_follow_the_clients_layout_and_ids() {
         let identity = |id| id;
         let payload = chunk(&Ids {
             fluid_count: true,
+            biomes: 4096,
             block: &identity,
             biome: &identity,
             block_entity: &identity,
         });
-        let biomes = BiomeRemap::new(version);
-        let expected = chunk(&Ids {
-            fluid_count: false,
-            block: &|id| block::remap_state(id, version),
-            biome: &|id| biomes.get(id),
-            block_entity: &|id| block::remap_block_entity_type(id, version),
-        });
-        assert_eq!(chunk_from_current(&payload, version).unwrap(), expected);
+        for (version, fluid_count) in [
+            (JavaMinecraftVersion::V_1_21_11, false),
+            (JavaMinecraftVersion::V_26_3, true),
+        ] {
+            let biomes = BiomeRemap::new(version);
+            let expected = chunk(&Ids {
+                fluid_count,
+                biomes: 64,
+                block: &|id| block::remap_state(id, version),
+                biome: &|id| biomes.get(id),
+                block_entity: &|id| block::remap_block_entity_type(id, version),
+            });
+            assert_eq!(
+                chunk_from_current(&payload, version).unwrap(),
+                expected,
+                "{version}"
+            );
+        }
         // 66 is the last 26.3 biome; 1.21.11 lacks it
-        assert_ne!(biomes.get(66), 66);
+        assert_ne!(BiomeRemap::new(JavaMinecraftVersion::V_1_21_11).get(66), 66);
     }
 }
