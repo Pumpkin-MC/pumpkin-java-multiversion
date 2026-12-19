@@ -7,7 +7,10 @@ use pumpkin_data::{
     item_stack::ItemStack,
 };
 use pumpkin_nbt::{compound::NbtCompound, tag::NbtTag};
-use pumpkin_protocol::ser::NetworkReadSliceExt;
+use pumpkin_protocol::{
+    VarInt,
+    ser::{NetworkReadSliceExt, NetworkWriteExt},
+};
 use pumpkin_util::{
     text::TextComponent,
     translation::{Locale, get_translation},
@@ -89,6 +92,9 @@ enum Name {
     Item(TextComponent),
 }
 
+/// Item NBT key for the 26.4 item behind another one. Creative clients send it back.
+const SUBSTITUTED_ITEM: &str = "pumpkin:item";
+
 /// Name and lore as the item NBT before 1.20.5, `None` without any.
 pub fn display_nbt(stack: &ItemStack, version: JavaMinecraftVersion) -> Option<NbtCompound> {
     let format = DisplayFormat::of(version);
@@ -123,12 +129,113 @@ pub fn display_nbt(stack: &ItemStack, version: JavaMinecraftVersion) -> Option<N
         display.put("Lore", NbtTag::List(lines.collect()));
     }
 
-    if display.child_tags.is_empty() {
-        return None;
-    }
     let mut nbt = NbtCompound::new();
-    nbt.put_compound("display", display);
-    Some(nbt)
+    if !display.child_tags.is_empty() {
+        nbt.put_compound("display", display);
+    }
+    if substituted_name(stack.item, version).is_some() {
+        nbt.put_string(SUBSTITUTED_ITEM, stack.item.registry_key.to_string());
+    }
+    (!nbt.child_tags.is_empty()).then_some(nbt)
+}
+
+/// Name and lore of an item from a client before 1.20.5, by its NBT. `item` becomes the one the
+/// client got another item for, whose name is no custom one.
+pub fn display_to_current(
+    nbt: &NbtCompound,
+    version: JavaMinecraftVersion,
+    item: &mut u16,
+) -> Display {
+    let format = DisplayFormat::of(version);
+    let original = nbt
+        .get_string(SUBSTITUTED_ITEM)
+        .and_then(Item::from_registry_key)
+        .filter(|original| {
+            remap_item_id_for_version(original.id, version)
+                == remap_item_id_for_version(*item, version)
+        });
+    let substituted = original.is_some();
+    if let Some(original) = original {
+        *item = original.id;
+    }
+    let Some(display) = nbt.get_compound("display") else {
+        return Display::default();
+    };
+    let mut name = display.get_string("Name").and_then(|name| {
+        if format == DisplayFormat::V1_7 {
+            return Some(from_legacy(name));
+        }
+        serde_json::from_str::<TextComponent>(name).ok()
+    });
+    if substituted
+        && let Some(current) = Item::from_id(*item)
+        && name.clone().map(TextComponent::get_text)
+            == substituted_name(current, version).map(TextComponent::get_text)
+    {
+        name = None;
+    }
+
+    let mut lore = Vec::new();
+    if let Some(NbtTag::List(lines)) = display.get("Lore") {
+        for line in lines {
+            let NbtTag::String(line) = line else { continue };
+            lore.push(if format >= DisplayFormat::V1_14 {
+                let Ok(line) = serde_json::from_str(line) else {
+                    continue;
+                };
+                line
+            } else {
+                from_legacy(line)
+            });
+        }
+    }
+    // Core rejects stacks with more
+    lore.truncate(LoreImpl::MAX_LINES);
+    Display { name, lore }
+}
+
+#[derive(Default)]
+pub struct Display {
+    name: Option<TextComponent>,
+    lore: Vec<TextComponent>,
+}
+
+impl Display {
+    /// As the component patch of a 26.4 untrusted stack: counts, then each component with its
+    /// length.
+    pub fn write_untrusted_patch(&self, out: &mut Vec<u8>) -> Option<()> {
+        let mut added = Vec::new();
+        if let Some(name) = &self.name {
+            added.push((DataComponent::CustomName, name.encode().to_vec()));
+        }
+        if !self.lore.is_empty() {
+            let mut lines = Vec::new();
+            lines
+                .write_var_int(&VarInt(i32::try_from(self.lore.len()).ok()?))
+                .ok()?;
+            for line in &self.lore {
+                lines.extend_from_slice(&line.encode());
+            }
+            added.push((DataComponent::Lore, lines));
+        }
+        out.write_var_int(&VarInt(added.len() as i32)).ok()?;
+        out.write_var_int(&VarInt(0)).ok()?;
+        for (id, payload) in added {
+            out.write_var_int(&VarInt(i32::from(id.to_id()))).ok()?;
+            out.write_var_int(&VarInt(i32::try_from(payload.len()).ok()?))
+                .ok()?;
+            out.extend_from_slice(&payload);
+        }
+        Some(())
+    }
+}
+
+fn from_legacy(text: &str) -> TextComponent {
+    if text.contains('§') {
+        TextComponent::from_legacy_string(text)
+    } else {
+        TextComponent::text(text.to_owned())
+    }
 }
 
 #[cfg(test)]

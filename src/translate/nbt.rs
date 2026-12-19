@@ -1,9 +1,10 @@
 //! Network NBT: copied as bytes, with a named root before 1.20.2.
 
-use std::io::Write;
+use std::io::{Read, Write};
 
-use flate2::{Compression, write::GzEncoder};
-use pumpkin_nbt::{Nbt, compound::NbtCompound};
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use pumpkin_nbt::{Nbt, compound::NbtCompound, tag::NbtTag};
+use pumpkin_protocol::ser::NetworkReadExt;
 use pumpkin_util::version::JavaMinecraftVersion;
 
 eras! {
@@ -66,22 +67,55 @@ fn payload_len(data: &[u8], tag_type: u8) -> Option<usize> {
     })
 }
 
-/// Skips one NBT of a client's item: a named root before 1.20.2, gzip with an i16 length in 1.7.
-pub fn skip_client_nbt(data: &mut &[u8], version: JavaMinecraftVersion) -> Option<()> {
+/// Reads the NBT of a client's item before 1.20.5: a named root before 1.20.2, gzip with an i16
+/// length in 1.7. The inner `None` is an item without (readable) NBT.
+pub fn read_item_nbt(
+    data: &mut &[u8],
+    version: JavaMinecraftVersion,
+) -> Option<Option<NbtCompound>> {
+    /// Vanilla's limit for NBT from the network.
+    const MAX_UNZIPPED: u64 = 2 * 1024 * 1024;
+
     let root = NbtRoot::of(version);
-    if root == NbtRoot::Gzipped {
-        let len = i16::from_be_bytes(data.get(..2)?.try_into().ok()?);
-        *data = data.get(2 + usize::try_from(len).unwrap_or(0)..)?;
-        return Some(());
+    if root != NbtRoot::Gzipped {
+        return read_root(data, root == NbtRoot::Named);
     }
+    let len = i16::from_be_bytes(data.get(..2)?.try_into().ok()?);
+    let (zipped, rest) = data
+        .get(2..)?
+        .split_at_checked(usize::try_from(len).unwrap_or(0))?;
+    *data = rest;
+    let mut unzipped = Vec::new();
+    let read = GzDecoder::new(zipped)
+        .take(MAX_UNZIPPED)
+        .read_to_end(&mut unzipped);
+    Some(
+        read.ok()
+            .and_then(|_| read_root(&mut unzipped.as_slice(), true))
+            .flatten(),
+    )
+}
+
+fn read_root(data: &mut &[u8], named: bool) -> Option<Option<NbtCompound>> {
     let tag_type = *data.first()?;
     let mut at = 1;
-    if tag_type != 0 && root == NbtRoot::Named {
+    if tag_type != 0 && named {
         at += 2 + be_len(data, 1, 2)?;
     }
-    at += payload_len(data.get(at..)?, tag_type)?;
-    *data = data.get(at..)?;
-    Some(())
+    let len = payload_len(data.get(at..)?, tag_type)?;
+    let payload = data.get(at..at + len)?;
+    *data = &data[at + len..];
+    if tag_type == 0 {
+        return Some(None);
+    }
+    let nameless = [&[tag_type], payload].concat();
+    let nbt = nameless
+        .as_slice()
+        .get_nbt_with_version(&pumpkin_data::packet::CURRENT_MC_VERSION);
+    Some(match nbt {
+        Ok(Some(NbtTag::Compound(nbt))) => Some(nbt),
+        _ => None,
+    })
 }
 
 /// Writes the NBT of an item before 1.20.5.
@@ -135,8 +169,6 @@ pub fn write_network_nbt(nbt: &[u8], version: JavaMinecraftVersion, out: &mut Ve
 
 #[cfg(test)]
 mod tests {
-    use pumpkin_nbt::tag::NbtTag;
-
     use super::*;
 
     #[test]
