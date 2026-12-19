@@ -4,3 +4,38 @@
 include!(concat!(env!("OUT_DIR"), "/remap.rs"));
 
 pub mod sign;
+
+#[cfg(test)]
+mod tests {
+    use pumpkin_data::item::Item;
+    use pumpkin_util::version::JavaMinecraftVersion as V;
+
+    use super::item_id_remap::{remap_item_id_for_version, remap_item_id_from_version};
+
+    #[test]
+    fn client_items_stay_the_same_item() {
+        // All share their id with an item the client lacks, such as tuff or the copper shovel
+        for item in [
+            &Item::COBBLESTONE,
+            &Item::GRAVEL,
+            &Item::IRON_SHOVEL,
+            &Item::QUARTZ_PILLAR,
+        ] {
+            for version in [
+                V::V_1_8,
+                V::V_1_12_2,
+                V::V_1_13,
+                V::V_1_16_4,
+                V::V_1_21,
+                V::V_26_3,
+            ] {
+                let client = remap_item_id_for_version(item.id, version);
+                assert_eq!(
+                    remap_item_id_from_version(client, version),
+                    item.id,
+                    "{version}"
+                );
+            }
+        }
+    }
+}

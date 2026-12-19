@@ -571,6 +571,7 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build/vanilla.rs");
     println!("cargo:rerun-if-changed=build/via.rs");
+    println!("cargo:rerun-if-changed={}", via::ITEM_VERSIONS);
     for dir in via::DIRS {
         println!("cargo:rerun-if-changed={dir}");
     }
@@ -581,7 +582,12 @@ fn main() {
         Path::new(CORE_ASSETS).is_dir(),
         "{CORE_ASSETS} not found: check out Pumpkin next to this plugin"
     );
-    for path in ["tracked_data.json", "meta_data_type.json", "packets.json"] {
+    for path in [
+        "items.json",
+        "tracked_data.json",
+        "meta_data_type.json",
+        "packets.json",
+    ] {
         println!("cargo:rerun-if-changed={CORE_ASSETS}/{path}");
     }
     println!("cargo:rerun-if-changed=build/packet_ids.rs");
@@ -674,5 +680,9 @@ fn main() {
         via.block_id_tables(),
     )
     .unwrap();
-    fs::write(Path::new(&out_dir).join("remap.rs"), via.remap_modules()).unwrap();
+    fs::write(
+        Path::new(&out_dir).join("remap.rs"),
+        via.remap_modules(&format!("{CORE_ASSETS}/items.json")),
+    )
+    .unwrap();
 }
