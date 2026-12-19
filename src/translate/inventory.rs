@@ -21,7 +21,7 @@ use crate::remap::{
 };
 use crate::translate::{
     item::{
-        CustomModelDataFormat, ItemFormat, NestedItemFormat, damaged_item_id_to_current,
+        CustomModelDataFormat, ItemFormat, NestedItemFormat, component, damaged_item_id_to_current,
         write_item_for_version,
     },
     nbt::skip_client_nbt,
@@ -519,6 +519,7 @@ fn patch_to_current(
     }
     if tooltip.hide || !tooltip.hidden.is_empty() {
         let mut payload = Vec::new();
+        payload.write_bool(true).ok()?; // split lines, as before 26.4
         payload.write_bool(tooltip.hide).ok()?;
         payload
             .write_var_int(&VarInt(tooltip.hidden.len() as i32))
@@ -655,7 +656,6 @@ fn component_payload_to_current(
         | DataComponent::Instrument
         | DataComponent::Profile
         | DataComponent::Bees
-        | DataComponent::Equippable
             if show_flags =>
         {
             return None;
@@ -712,6 +712,7 @@ fn component_payload_to_current(
             )
             .ok()?;
         }
+        _ if component::differs(id, version) => component::to_current(id, read, version, out)?,
         _ => copy_payload(id, read, out)?,
     }
     Some(())
@@ -1015,7 +1016,7 @@ mod tests {
         // Stored enchantments hidden from the tooltip, hide tooltip
         assert_eq!(
             creative(&[2, 0, 33, 1, 0, 3, 0, 16]),
-            expected(&[2, 0, 46, 3, 1, 0, 3, 18, 3, 1, 1, 46])
+            expected(&[2, 0, 46, 3, 1, 0, 3, 18, 4, 1, 1, 1, 46])
         );
         // Attribute modifiers are not converted yet
         assert_eq!(creative(&[1, 0, 13, 0, 1]), None);

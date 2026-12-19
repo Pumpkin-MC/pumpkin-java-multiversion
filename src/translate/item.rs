@@ -18,6 +18,8 @@ use crate::remap::{
 };
 use crate::translate::nbt::write_no_nbt;
 
+pub mod component;
+
 /// The spawn egg of every entity before 1.13.
 const SPAWN_EGG: u16 = 383;
 
@@ -201,7 +203,8 @@ fn write_patch(
 }
 
 /// A component payload in the client's format, `false` when the client cannot hold it.
-// TODO: only custom model data and nested items are converted, the rest keep the 26.4 format.
+// TODO: only custom model data, nested items and the components in `component` are converted,
+// the rest keep the 26.4 format.
 fn write_component(
     id: DataComponent,
     data: &dyn DataComponentImpl,
@@ -254,6 +257,11 @@ fn write_component(
     } else if nested == NestedItemFormat::V1_20_5 && id == DataComponent::UseRemainder {
         // Core keeps no remainder stack
         return Ok(false);
+    } else if component::differs(id, version) {
+        let mut current = Vec::new();
+        serialize(id, data, &mut current)?;
+        component::from_current(id, &current, version, write)
+            .ok_or_else(|| WritingError::Message(format!("unreadable {id:?} payload")))?;
     } else {
         serialize(id, data, write)?;
     }
@@ -274,7 +282,7 @@ fn write_nested_item(
 
 #[cfg(test)]
 mod tests {
-    use pumpkin_data::item::Item;
+    use pumpkin_data::{data_component_impl::TooltipDisplayImpl, item::Item};
 
     use super::*;
 
@@ -309,6 +317,21 @@ mod tests {
             colors: Vec::new(),
         });
         stack
+    }
+
+    #[test]
+    fn components_26_4_changed_get_the_clients_layout() {
+        let mut stack = ItemStack::new(1, &Item::DIRT);
+        stack.set_data_component(TooltipDisplayImpl {
+            split_lines: true,
+            hide_tooltip: true,
+            hidden_components: Vec::new().into(),
+        });
+        let version = JavaMinecraftVersion::V_26_3;
+        let id = client_component(DataComponent::TooltipDisplay, version);
+        // Count, id, one added component: hide tooltip, nothing hidden
+        let expected = var_ints(&[1, client_item(&Item::DIRT, version), 1, 0, id, 1, 0]);
+        assert_eq!(written(&stack, version), expected);
     }
 
     #[test]
