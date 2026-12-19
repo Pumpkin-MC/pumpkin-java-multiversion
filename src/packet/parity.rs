@@ -49,11 +49,7 @@ mod serverbound;
 const VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
 
 /// Packets whose translation is known to be wrong.
-const KNOWN_DEVIATIONS: &[&str] = &[
-    // Number formats are dropped
-    "SET_OBJECTIVE",
-    "SET_SCORE",
-];
+const KNOWN_DEVIATIONS: &[&str] = &[];
 
 /// Packets without a sample, and why.
 const UNSAMPLED: &[(ids::PacketId, &str)] = &[

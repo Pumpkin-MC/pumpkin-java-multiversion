@@ -13,6 +13,7 @@ use pumpkin_protocol::{
 use pumpkin_util::version::JavaMinecraftVersion;
 
 use crate::legacy::{LegacyWriteExt, ids};
+use crate::translate::nbt::split_network_nbt;
 
 fn reencode<'a, P: ServerPacket<'a> + ClientPacket>(
     mut payload: &'a [u8],
@@ -191,6 +192,38 @@ pub fn open_sign_editor_from_current(
     reencode::<COpenSignEditor>(payload, version)
 }
 
+/// An optional number format, in the layout it has had since 1.20.3.
+fn number_format_from_current(
+    read: &mut &[u8],
+    version: JavaMinecraftVersion,
+    out: &mut Vec<u8>,
+) -> Option<()> {
+    const BLANK: i32 = 0;
+    const STYLED: i32 = 1;
+    const FIXED: i32 = 2;
+
+    let present = read.get_bool().ok()?;
+    out.write_bool(present).ok()?;
+    if !present {
+        return Some(());
+    }
+    let format = read.get_var_int().ok()?;
+    out.write_var_int(&format).ok()?;
+    match format.0 {
+        BLANK => Some(()),
+        // Clients skip the style keys they do not know
+        STYLED => {
+            out.extend_from_slice(split_network_nbt(read)?);
+            Some(())
+        }
+        FIXED => {
+            let text = read.get_component(&CURRENT_MC_VERSION).ok()?;
+            out.write_component_legacy(&text, &version).ok()
+        }
+        _ => None,
+    }
+}
+
 pub fn set_objective_from_current(
     mut payload: &[u8],
     version: JavaMinecraftVersion,
@@ -235,7 +268,7 @@ pub fn set_objective_from_current(
             out.write_component_legacy(&display, &version).ok()?;
             out.write_var_int(&render_type).ok()?;
             if version >= JavaMinecraftVersion::V_1_20_3 {
-                out.write_bool(false).ok()?;
+                number_format_from_current(&mut payload, version, &mut out)?;
             }
         }
     }
@@ -261,7 +294,7 @@ pub fn set_score_from_current(
             w.write_component_legacy(comp, &version)
         })
         .ok()?;
-        out.write_bool(false).ok()?;
+        number_format_from_current(&mut payload, version, &mut out)?;
     } else if version <= JavaMinecraftVersion::V_1_7_6 {
         out.write_string(truncate_chars(entity_name, 16)).ok()?;
         out.write_u8(0).ok()?;
@@ -364,4 +397,97 @@ pub fn level_event_from_current(
     out.write_i32_be(data).ok()?;
     out.write_bool(disable_relative_volume).ok()?;
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use pumpkin_protocol::{
+        NumberFormat,
+        java::client::play::{CUpdateObjectives, CUpdateScore, Mode, RenderType},
+    };
+    use pumpkin_util::text::TextComponent;
+
+    use super::*;
+
+    fn written(packet: &impl ClientPacket, version: JavaMinecraftVersion) -> Vec<u8> {
+        let mut out = Vec::new();
+        packet.write_packet_data(&mut out, &version).unwrap();
+        out
+    }
+
+    fn score(format: Option<NumberFormat>) -> CUpdateScore {
+        CUpdateScore::new("Alex".into(), "kills".into(), VarInt(42), None, format)
+    }
+
+    fn objective(format: Option<NumberFormat>) -> CUpdateObjectives {
+        CUpdateObjectives::new(
+            "kills".into(),
+            Mode::Add,
+            TextComponent::text("Kills"),
+            RenderType::Integer,
+            format,
+        )
+    }
+
+    fn formats() -> [Option<NumberFormat>; 3] {
+        [
+            None,
+            Some(NumberFormat::Blank),
+            Some(NumberFormat::Fixed(TextComponent::text("n"))),
+        ]
+    }
+
+    #[test]
+    fn number_formats_reach_clients_since_1_20_3() {
+        for version in [
+            JavaMinecraftVersion::V_1_20_3,
+            JavaMinecraftVersion::V_1_21_4,
+            JavaMinecraftVersion::V_26_3,
+        ] {
+            for format in formats() {
+                let packet = score(format);
+                assert_eq!(
+                    set_score_from_current(&written(&packet, CURRENT_MC_VERSION), version),
+                    Some(written(&packet, version)),
+                    "{version:?}"
+                );
+            }
+            for format in formats() {
+                let packet = objective(format);
+                assert_eq!(
+                    set_objective_from_current(&written(&packet, CURRENT_MC_VERSION), version),
+                    Some(written(&packet, version)),
+                    "{version:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn number_formats_are_left_out_before_1_20_3() {
+        let version = JavaMinecraftVersion::V_1_20_2;
+        let scores = formats().map(|format| {
+            set_score_from_current(&written(&score(format), CURRENT_MC_VERSION), version).unwrap()
+        });
+        assert_eq!(scores[1], scores[0]);
+        assert_eq!(scores[2], scores[0]);
+        let objectives = formats().map(|format| {
+            set_objective_from_current(&written(&objective(format), CURRENT_MC_VERSION), version)
+                .unwrap()
+        });
+        assert_eq!(objectives[1], objectives[0]);
+        assert_eq!(objectives[2], objectives[0]);
+    }
+
+    #[test]
+    fn styled_number_format_keeps_its_style() {
+        // The score without a format, then one styled `{bold: 1b}`
+        let mut current = written(&score(None), CURRENT_MC_VERSION);
+        assert_eq!(current.pop(), Some(0));
+        current.extend_from_slice(&[1, 1, 10, 1, 0, 4, b'b', b'o', b'l', b'd', 1, 0]);
+        assert_eq!(
+            set_score_from_current(&current, JavaMinecraftVersion::V_1_20_3),
+            Some(current)
+        );
+    }
 }
