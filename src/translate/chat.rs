@@ -5,8 +5,8 @@ use pumpkin_protocol::{
     ClientPacket, ServerPacket, VarInt,
     java::client::play::{
         CChangeDifficulty, CDisplayObjective, CHeadRot, CKeepAlive, COpenSignEditor,
-        CRemoveMobEffect, CSetEntityLink, CSetExperience, CSetHealth, CSetSelectedSlot,
-        CTakeItemEntity, CUnloadChunk, CUpdateMobEffect,
+        CSetEntityLink, CSetExperience, CSetHealth, CSetSelectedSlot, CTakeItemEntity,
+        CUnloadChunk,
     },
     ser::{NetworkReadExt, NetworkReadSliceExt, NetworkWriteExt},
 };
@@ -285,35 +285,6 @@ pub fn set_score_from_current(
             .ok()?;
         out.write_var_int(&value).ok()?;
     }
-    Some(out)
-}
-
-pub fn update_mob_effect_from_current(
-    mut payload: &[u8],
-    version: JavaMinecraftVersion,
-) -> Option<Vec<u8>> {
-    let entity_id = payload.get_var_int().ok()?;
-    let effect_id = payload.get_var_int().ok()?;
-    let amplifier = payload.get_var_int().ok()?;
-    let duration = payload.get_var_int().ok()?;
-    let flags = payload.get_i8().ok()?;
-    let mut out = Vec::new();
-    CUpdateMobEffect::new(entity_id, effect_id, amplifier, duration, flags)
-        .write_packet_data(&mut out, &version)
-        .ok()?;
-    Some(out)
-}
-
-pub fn remove_mob_effect_from_current(
-    mut payload: &[u8],
-    version: JavaMinecraftVersion,
-) -> Option<Vec<u8>> {
-    let entity_id = payload.get_var_int().ok()?;
-    let effect_id = payload.get_var_int().ok()?;
-    let mut out = Vec::new();
-    CRemoveMobEffect::new(entity_id, effect_id)
-        .write_packet_data(&mut out, &version)
-        .ok()?;
     Some(out)
 }
 

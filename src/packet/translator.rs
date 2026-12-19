@@ -5,7 +5,7 @@ use pumpkin_util::version::JavaMinecraftVersion;
 use crate::legacy::ids;
 use crate::remap;
 use crate::translate::{
-    advancement, animation, attribute, block, chat, chunk, commands, entity, entity_data,
+    advancement, animation, attribute, block, chat, chunk, commands, effect, entity, entity_data,
     explosion, game_event, inventory, light, login, movement, particle, player_info, player_spawn,
     plugin_message, recipe, registry, resource_pack, serverbound, sound, tags, team, time,
     transfer,
@@ -525,8 +525,8 @@ impl PacketTranslator {
             id if id == play::SET_OBJECTIVE.current() => chat::set_objective_from_current,
             id if id == play::SET_SCORE.current() => chat::set_score_from_current,
             id if id == play::OPEN_SIGN_EDITOR.current() => chat::open_sign_editor_from_current,
-            id if id == play::UPDATE_MOB_EFFECT.current() => chat::update_mob_effect_from_current,
-            id if id == play::REMOVE_MOB_EFFECT.current() => chat::remove_mob_effect_from_current,
+            id if id == play::UPDATE_MOB_EFFECT.current() => effect::update_mob_effect_from_current,
+            id if id == play::REMOVE_MOB_EFFECT.current() => effect::remove_mob_effect_from_current,
             id if id == play::BLOCK_EVENT.current() => chat::block_event_from_current,
             id if id == play::BLOCK_DESTRUCTION.current() => chat::block_destruction_from_current,
             id if id == play::LEVEL_EVENT.current() => chat::level_event_from_current,

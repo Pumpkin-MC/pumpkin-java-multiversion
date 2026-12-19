@@ -44,6 +44,7 @@ pub mod block;
 pub mod chat;
 pub mod chunk;
 pub mod commands;
+pub mod effect;
 pub mod entity;
 pub mod entity_data;
 pub mod explosion;
