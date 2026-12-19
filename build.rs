@@ -138,6 +138,10 @@ const ENTITY_DATA_VERSIONS: &[(&str, bool)] = &[
     ("1_9", true),
 ];
 
+/// `assets/tracked_data` folders from before 1.9, when fields had a fixed place and a type instead of
+/// a serializer. They use the field names of 1.9, and `meaning` marks values with another content.
+const WATCHER_VERSIONS: &[&str] = &["1_8", "1_7"];
+
 /// Older serializer names with the same wire format, as 26.4 calls them.
 const SERIALIZER_RENAMES: &[(&str, &str)] = &[
     ("integer", "int"),
@@ -201,13 +205,16 @@ const FIELDS_ADDED_IN_26_1: &[&str] = &["AGE_LOCKED", "DATA_VILLAGER_DATA_FINALI
 /// Fields of `Entity` itself, which every entity starts with.
 const BASE_FIELDS: u8 = 8;
 
-/// An entity of every version, for the base fields of entities a version lacks.
-const BASE_ENTITY: &str = "cow";
+/// An entity of every version, for the base fields of entities a version lacks. Not a mob, as only
+/// those have a name in 1.7.
+const BASE_ENTITY: &str = "item";
 
 struct Field {
     name: String,
     id: u8,
     serializer: String,
+    /// Type id and `WatcherMeaning` before 1.9.
+    watcher: (u8, &'static str),
 }
 
 fn serializer_name(name: &str) -> String {
@@ -216,6 +223,19 @@ fn serializer_name(name: &str) -> String {
         .find(|(old, _)| *old == name)
         .map_or(name, |(_, new)| new)
         .to_string()
+}
+
+fn watcher_meaning(name: Option<&str>) -> &'static str {
+    match name {
+        None => "Same",
+        Some("shared_flags") => "SharedFlags",
+        Some("no_ai") => "NoAi",
+        Some("age") => "Age",
+        Some("carried_block") => "CarriedBlock",
+        Some("quarter_turns") => "QuarterTurns",
+        Some("hidden_cape") => "HiddenCape",
+        Some(name) => panic!("unknown data watcher meaning {name}"),
+    }
 }
 
 /// Entity name to its fields, sorted by id.
@@ -231,6 +251,10 @@ fn load_tracked(folder: &str) -> HashMap<String, Vec<Field>> {
                     name,
                     id: field["id"].as_u64().unwrap() as u8,
                     serializer: serializer_name(field["type"].as_str().unwrap()),
+                    watcher: (
+                        field["type_id"].as_u64().unwrap() as u8,
+                        watcher_meaning(field.get("meaning").and_then(Value::as_str)),
+                    ),
                 })
                 .collect();
             fields.sort_by_key(|f| f.id);
@@ -319,6 +343,30 @@ fn step_fields(
     kept.iter().zip(older).map(|(n, o)| (n.id, o.id)).collect()
 }
 
+/// Takes the ids in `state` from the fields of `newer` to those of `older`.
+fn step_entities(
+    state: &mut HashMap<&str, Vec<Option<u8>>>,
+    newer: &HashMap<String, Vec<Field>>,
+    older: &HashMap<String, Vec<Field>>,
+    step: impl Fn(&str, &[Field], &[Field]) -> HashMap<u8, u8>,
+) {
+    for (&entity, ids) in state {
+        let (step, count) = match (fields_of(newer, entity), fields_of(older, entity)) {
+            (Some(n), Some(o)) => (step(entity, n, o), usize::MAX),
+            // The client spawns another entity; only the base fields carry over
+            _ => (
+                step(entity, &newer[BASE_ENTITY], &older[BASE_ENTITY]),
+                usize::from(BASE_FIELDS),
+            ),
+        };
+        for (i, id) in ids.iter_mut().enumerate() {
+            *id = id
+                .filter(|_| i < count)
+                .and_then(|id| step.get(&id).copied());
+        }
+    }
+}
+
 /// Per client version: serializer ids and field ids by 26.4's, 255 / -1 where the client lacks them.
 fn entity_data_tables() -> String {
     let current = load_tracked(CURRENT);
@@ -343,23 +391,9 @@ fn entity_data_tables() -> String {
     for &(folder, mojang) in ENTITY_DATA_VERSIONS {
         let older = load_tracked(folder);
         let older_serializers = load_serializers(folder);
-        for entity in &entities {
-            let ids = state.get_mut(entity.as_str()).unwrap();
-            let step = |n, o| step_fields(n, o, newer_mojang == mojang, &older_serializers, entity);
-            let (step, count) = match (fields_of(&newer, entity), fields_of(&older, entity)) {
-                (Some(n), Some(o)) => (step(n, o), usize::MAX),
-                // The client spawns another entity; only the base fields carry over
-                _ => (
-                    step(&newer[BASE_ENTITY], &older[BASE_ENTITY]),
-                    usize::from(BASE_FIELDS),
-                ),
-            };
-            for (i, id) in ids.iter_mut().enumerate() {
-                *id = id
-                    .filter(|_| i < count)
-                    .and_then(|id| step.get(&id).copied());
-            }
-        }
+        step_entities(&mut state, &newer, &older, |entity, n, o| {
+            step_fields(n, o, newer_mojang == mojang, &older_serializers, entity)
+        });
 
         let serializers: Vec<i64> = current_serializer_names
             .iter()
@@ -380,6 +414,38 @@ fn entity_data_tables() -> String {
         let _ = writeln!(out, "] }};");
         newer = older;
         newer_mojang = mojang;
+    }
+
+    for folder in WATCHER_VERSIONS {
+        let older = load_tracked(folder);
+        step_entities(&mut state, &newer, &older, |_, n, o| {
+            n.iter()
+                .filter_map(|n| Some((n.id, o.iter().find(|o| o.name == n.name)?.id)))
+                .collect()
+        });
+        let _ = write!(out, "pub static WATCHER_{folder}: WatcherFields = &[");
+        for entity in &entities {
+            let _ = write!(out, "({entity:?}, &[");
+            let client_fields = fields_of(&older, entity).unwrap_or(&older[BASE_ENTITY]);
+            for id in &state[entity.as_str()] {
+                let field = id.and_then(|id| client_fields.iter().find(|f| f.id == id));
+                let _ = match field {
+                    Some(Field {
+                        id,
+                        watcher: (type_id, meaning),
+                        ..
+                    }) => write!(
+                        out,
+                        "Some(WatcherField {{ header: {}, meaning: WatcherMeaning::{meaning} }}),",
+                        type_id << 5 | id
+                    ),
+                    None => write!(out, "None,"),
+                };
+            }
+            let _ = write!(out, "]),");
+        }
+        let _ = writeln!(out, "];");
+        newer = older;
     }
     out
 }

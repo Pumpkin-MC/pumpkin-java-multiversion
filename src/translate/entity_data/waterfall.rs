@@ -1,4 +1,4 @@
-//! Regression tests for the tables `build.rs` derives step by step from 26.4 down to 1.9:
+//! Regression tests for the tables `build.rs` derives step by step from 26.4 down to 1.7:
 //! every version and entity, against the fields that version's own jar reports.
 
 use std::{
@@ -10,7 +10,7 @@ use std::{
 use pumpkin_util::version::JavaMinecraftVersion as V;
 use serde::Deserialize;
 
-use super::{EntityDataTables, tables_for};
+use super::{EntityDataTables, WatcherField, tables_for, watcher_for};
 
 const VERSIONS: &[(&str, V)] = &[
     ("1_9", V::V_1_9),
@@ -43,6 +43,9 @@ const VERSIONS: &[(&str, V)] = &[
     ("26_2", V::V_26_2),
     ("26_3", V::V_26_3),
 ];
+
+/// Before 1.9, where a field has a type and no serializer.
+const WATCHER_VERSIONS: &[(&str, V)] = &[("1_7", V::V_1_7_2), ("1_8", V::V_1_8)];
 
 /// Entities that 26.4 split or renamed: the older name and one of today's.
 const OLDER_ENTITIES: &[(&str, &str)] = &[
@@ -112,6 +115,7 @@ const UNFILLED: &[&str] = &[
     "TRAVELLING",
     "TRAVEL_POS",
     "TREASURE_POS",
+    "end_crystal.HEALTH",
     "arrow.DATA_OWNERUUID_ID",
     "spectral_arrow.DATA_OWNERUUID_ID",
     "trident.DATA_OWNERUUID_ID",
@@ -130,27 +134,38 @@ fn load(path: &str) -> Entities {
     serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
 }
 
-/// Every version with its table and the fields its jar reports.
-fn versions() -> impl Iterator<Item = (&'static str, &'static EntityDataTables, Entities)> {
-    VERSIONS.iter().map(|(folder, version)| {
-        (
-            *folder,
-            tables_for(*version).unwrap(),
-            load(&format!("assets/tracked_data/{folder}_tracked_data.json")),
-        )
-    })
+fn load_version(folder: &str) -> Entities {
+    load(&format!("assets/tracked_data/{folder}_tracked_data.json"))
 }
 
-/// Client field ids of `entity` by 26.4 field id.
-fn fields(tables: &EntityDataTables, entity: &str) -> Option<&'static [u8]> {
-    let find = |entity: &str| {
-        let (_, fields) = tables.fields.iter().find(|(name, _)| *name == entity)?;
-        Some(*fields)
-    };
+/// Every version with its table and the fields its jar reports.
+fn versions() -> impl Iterator<Item = (&'static str, &'static EntityDataTables, Entities)> {
+    VERSIONS
+        .iter()
+        .map(|(folder, version)| (*folder, tables_for(*version).unwrap(), load_version(folder)))
+}
+
+/// Today's name of an older entity.
+fn current_name(entity: &str) -> &str {
     OLDER_ENTITIES
         .iter()
         .find(|(older, _)| *older == entity)
-        .map_or_else(|| find(entity), |(_, current)| find(current))
+        .map_or(entity, |(_, current)| current)
+}
+
+/// Client fields of `entity` by 26.4 field id.
+fn find<T>(fields: &[(&str, &'static [T])], entity: &str) -> Option<&'static [T]> {
+    let entity = current_name(entity);
+    let (_, fields) = fields.iter().find(|(name, _)| *name == entity)?;
+    Some(*fields)
+}
+
+fn fields(tables: &EntityDataTables, entity: &str) -> Option<&'static [u8]> {
+    find(tables.fields, entity)
+}
+
+fn watched(version: V, entity: &str) -> Option<&'static [Option<WatcherField>]> {
+    find(watcher_for(version).unwrap(), entity)
 }
 
 /// Clients disconnect on a field with the wrong type, and ignore or crash on one they lack.
@@ -162,12 +177,8 @@ fn translated_fields_exist_with_the_same_type() {
             let Some(fields) = fields(tables, entity) else {
                 continue;
             };
-            let current_name = OLDER_ENTITIES
-                .iter()
-                .find(|(older, _)| older == entity)
-                .map_or(entity.as_str(), |(_, current)| current);
             let mut used = BTreeSet::new();
-            for (name, field) in &current[current_name] {
+            for (name, field) in &current[current_name(entity)] {
                 let client_id = fields[usize::from(field.id)];
                 if client_id == u8::MAX {
                     continue;
@@ -185,29 +196,93 @@ fn translated_fields_exist_with_the_same_type() {
     }
 }
 
+/// The client casts to the type it expects, and crashes on another one.
+#[test]
+fn watched_fields_exist_and_fit_the_value() {
+    use pumpkin_data::meta_data_type::MetaDataType as M;
+    const NUMBERS: [i8; 3] = [0, 1, 2];
+
+    let current = load("../Pumpkin/assets/tracked_data.json");
+    for &(folder, version) in WATCHER_VERSIONS {
+        for (entity, client_fields) in &load_version(folder) {
+            let Some(fields) = watched(version, entity) else {
+                continue;
+            };
+            let mut used = BTreeSet::new();
+            for (name, field) in &current[current_name(entity)] {
+                let Some(client) = fields[usize::from(field.id)] else {
+                    continue;
+                };
+                let (kind, id) = ((client.header >> 5) as i8, client.header & 0x1F);
+                let at = format!("{folder} {entity}.{name} as {id}");
+                assert!(used.insert(id), "{at} is used twice");
+                assert!(
+                    client_fields
+                        .values()
+                        .any(|f| f.id == id && f.type_id == kind),
+                    "{at} does not exist"
+                );
+                let serializer = i32::from(field.type_id);
+                let fits = match serializer {
+                    _ if serializer == M::FLOAT.id => kind == 3,
+                    _ if serializer == M::STRING.id
+                        || serializer == M::COMPONENT.id
+                        || serializer == M::OPTIONAL_COMPONENT.id
+                        || serializer == M::OPTIONAL_LIVING_ENTITY_REFERENCE.id =>
+                    {
+                        kind == 4
+                    }
+                    _ if serializer == M::ITEM_STACK.id => kind == 5,
+                    _ if serializer == M::ROTATIONS.id => kind == 7,
+                    _ => {
+                        (serializer == M::BYTE.id
+                            || serializer == M::BOOLEAN.id
+                            || serializer == M::INT.id
+                            || serializer == M::PARTICLES.id
+                            || serializer == M::VILLAGER_DATA.id
+                            || serializer == M::OPTIONAL_BLOCK_STATE.id)
+                            && NUMBERS.contains(&kind)
+                    }
+                };
+                assert!(fits, "{at} has another type");
+            }
+        }
+    }
+}
+
 /// A renamed or moved field would otherwise silently disappear in every older version.
 #[test]
 fn only_known_client_fields_are_unfilled() {
     let mut lost = BTreeSet::new();
     let mut unused: BTreeSet<_> = UNFILLED.iter().copied().collect();
-    for (_, tables, client) in versions() {
-        for (entity, client_fields) in &client {
-            let Some(fields) = fields(tables, entity) else {
+    let tables = versions().flat_map(|(_, tables, client)| {
+        client.into_iter().filter_map(|(entity, client_fields)| {
+            let used = fields(tables, &entity)?.to_vec();
+            Some((entity, client_fields, used))
+        })
+    });
+    let watchers = WATCHER_VERSIONS.iter().flat_map(|&(folder, version)| {
+        load_version(folder)
+            .into_iter()
+            .filter_map(move |(entity, client_fields)| {
+                let fields = watched(version, &entity)?.iter().flatten();
+                let used = fields.map(|field| field.header & 0x1F).collect();
+                Some((entity, client_fields, used))
+            })
+    });
+    for (entity, client_fields, used) in tables.chain(watchers) {
+        for (name, field) in client_fields {
+            if used.contains(&field.id) {
                 continue;
-            };
-            for (name, field) in client_fields {
-                if fields.contains(&field.id) {
-                    continue;
-                }
-                let full_name = format!("{entity}.{name}");
-                let known = UNFILLED
-                    .iter()
-                    .find(|known| **known == name || **known == full_name);
-                if let Some(known) = known {
-                    unused.remove(known);
-                } else {
-                    lost.insert(full_name);
-                }
+            }
+            let full_name = format!("{entity}.{name}");
+            let known = UNFILLED
+                .iter()
+                .find(|known| **known == name || **known == full_name);
+            if let Some(known) = known {
+                unused.remove(known);
+            } else {
+                lost.insert(full_name);
             }
         }
     }
@@ -227,5 +302,18 @@ fn unknown_entities_keep_the_base_fields() {
         let fields = fields(tables_for(version).unwrap(), "happy_ghast").unwrap();
         assert_eq!(fields[..8], base, "{version:?}");
         assert!(fields[8..].iter().all(|&id| id == u8::MAX), "{version:?}");
+    }
+}
+
+/// 1.7 has names only for mobs, where other entities keep their own fields.
+#[test]
+fn unknown_entities_keep_the_watched_base_fields() {
+    for (version, base) in [
+        (V::V_1_7_6, &[0, 1 << 5 | 1][..]),
+        (V::V_1_8, &[0, 1 << 5 | 1, 4 << 5 | 2, 3, 4]),
+    ] {
+        let fields = watched(version, "happy_ghast").unwrap();
+        let headers: Vec<_> = fields.iter().flatten().map(|field| field.header).collect();
+        assert_eq!(headers, base, "{version:?}");
     }
 }

@@ -33,12 +33,15 @@ pub struct EntityDataTables {
     pub fields: &'static [(&'static str, &'static [u8])],
 }
 
+mod watcher;
+use watcher::{WatcherField, WatcherFields, WatcherMeaning, write_watched};
+
 include!(concat!(env!("OUT_DIR"), "/entity_data.rs"));
 
 eras! {
     pub enum EntityDataFormat {
-        // TODO: data watcher objects before 1.9
-        Unsupported = V_1_7_2,
+        V1_7 = V_1_7_2,
+        V1_8 = V_1_8,
         V1_9 = V_1_9,
         V1_10 = V_1_10,
         V1_11 = V_1_11,
@@ -73,10 +76,20 @@ eras! {
     }
 }
 
+/// The fields before 1.9.
+fn watcher_for(version: JavaMinecraftVersion) -> Option<WatcherFields> {
+    match EntityDataFormat::of(version) {
+        EntityDataFormat::V1_7 => Some(WATCHER_1_7),
+        EntityDataFormat::V1_8 => Some(WATCHER_1_8),
+        _ => None,
+    }
+}
+
+/// The serializers and fields since 1.9.
 fn tables_for(version: JavaMinecraftVersion) -> Option<&'static EntityDataTables> {
     use EntityDataFormat as F;
     Some(match EntityDataFormat::of(version) {
-        F::Unsupported | F::V26_4 => return None,
+        F::V1_7 | F::V1_8 | F::V26_4 => return None,
         F::V1_9 => &ENTITY_DATA_1_9,
         F::V1_10 => &ENTITY_DATA_1_10,
         F::V1_11 => &ENTITY_DATA_1_11,
@@ -500,8 +513,11 @@ fn adjust_meaning(entity: &str, index: u8, version: JavaMinecraftVersion, value:
         return;
     };
     if version < JavaMinecraftVersion::V_1_13 {
-        // Dye damage, which counts from black
-        if entity == "wolf" && index == tracked_data::wolf::DATA_COLLAR_COLOR.id.0 {
+        // Dye damage, which counts from black, but the wool color in 1.7
+        if version >= JavaMinecraftVersion::V_1_8
+            && entity == "wolf"
+            && index == tracked_data::wolf::DATA_COLLAR_COLOR.id.0
+        {
             *value = 15_u8.saturating_sub(*value);
         }
         // Undyed shulkers were purple
@@ -512,13 +528,28 @@ fn adjust_meaning(entity: &str, index: u8, version: JavaMinecraftVersion, value:
             *value = PURPLE;
         }
     }
-    // The bit for wearing a pumpkin since
-    if version < JavaMinecraftVersion::V_1_11
-        && entity == "snow_golem"
-        && index == tracked_data::snow_golem::DATA_PUMPKIN_ID.id.0
-    {
-        *value ^= WITHOUT_PUMPKIN;
+    if version < JavaMinecraftVersion::V_1_11 {
+        // The bit for wearing a pumpkin since
+        if entity == "snow_golem" && index == tracked_data::snow_golem::DATA_PUMPKIN_ID.id.0 {
+            *value ^= WITHOUT_PUMPKIN;
+        }
+        // A chest came before bred, eating, standing and open mouth
+        if matches!(
+            entity,
+            "horse" | "donkey" | "mule" | "skeleton_horse" | "zombie_horse"
+        ) && index == tracked_data::horse::DATA_ID_FLAGS.id.0
+        {
+            *value = *value & 0x07 | (*value & 0x78) << 1;
+        }
     }
+}
+
+/// Field of `entity` at `index` in a table with the entities sorted.
+fn field_at<T: Copy>(fields: &[(&str, &[T])], entity: &str, index: u8) -> Option<T> {
+    let entity = fields
+        .binary_search_by_key(&entity, |(name, _)| name)
+        .ok()?;
+    fields[entity].1.get(usize::from(index)).copied()
 }
 
 /// SET_ENTITY_DATA: the client's field and serializer ids, dropping fields it lacks.
@@ -527,17 +558,20 @@ pub fn set_entity_data_from_current(
     mut payload: &[u8],
     version: JavaMinecraftVersion,
 ) -> Option<Vec<u8>> {
-    let tables = tables_for(version)?;
+    let watcher = watcher_for(version);
+    let tables = tables_for(version);
+    if watcher.is_none() && tables.is_none() {
+        return None;
+    }
     let entity_id = payload.get_var_int().ok()?;
     let name = EntityType::from_raw(entity_type(entity_id.0)?)?.resource_name;
-    let fields = tables
-        .fields
-        .binary_search_by_key(&name, |(entity, _)| entity)
-        .map(|i| tables.fields[i].1)
-        .ok()?;
 
     let mut out = Vec::with_capacity(payload.len() + 5);
-    out.write_var_int(&entity_id).ok()?;
+    if version < JavaMinecraftVersion::V_1_8 {
+        out.write_i32_be(entity_id.0).ok()?;
+    } else {
+        out.write_var_int(&entity_id).ok()?;
+    }
     let mut value = Vec::new();
     loop {
         let index = payload.get_u8().ok()?;
@@ -549,22 +583,32 @@ pub fn set_entity_data_from_current(
         if write_value(serializer, &mut payload, version, &mut value).is_none() {
             break;
         }
-        let field = fields.get(usize::from(index)).copied().unwrap_or(u8::MAX);
-        let client_serializer = tables
-            .serializers
-            .get(serializer as usize)
-            .copied()
-            .unwrap_or(-1);
-        if field == u8::MAX || client_serializer < 0 {
-            continue;
-        }
         adjust_meaning(name, index, version, &mut value);
-        out.push(field);
-        out.write_var_int(&VarInt(i32::from(client_serializer)))
-            .ok()?;
-        out.extend_from_slice(&value);
+        if let Some(fields) = watcher {
+            if let Some(field) = field_at(fields, name, index).flatten() {
+                write_watched(field, serializer, &value, &mut out)?;
+            }
+        } else if let Some(tables) = tables {
+            let field = field_at(tables.fields, name, index).unwrap_or(u8::MAX);
+            let client_serializer = tables
+                .serializers
+                .get(serializer as usize)
+                .copied()
+                .unwrap_or(-1);
+            if field == u8::MAX || client_serializer < 0 {
+                continue;
+            }
+            out.push(field);
+            out.write_var_int(&VarInt(i32::from(client_serializer)))
+                .ok()?;
+            out.extend_from_slice(&value);
+        }
     }
-    out.push(u8::MAX);
+    out.push(if watcher.is_some() {
+        watcher::END
+    } else {
+        u8::MAX
+    });
     Some(out)
 }
 
@@ -782,7 +826,11 @@ mod tests {
         track_spawn(entity_id, entity.id);
         let mut current = Vec::new();
         current.write_var_int(&VarInt(entity_id)).unwrap();
-        let id_len = current.len();
+        let id_len = if version < JavaMinecraftVersion::V_1_8 {
+            size_of::<i32>()
+        } else {
+            current.len()
+        };
         for (index, serializer, value) in entries {
             entry(*index, *serializer, value, &mut current);
         }
@@ -814,6 +862,200 @@ mod tests {
                 expected,
                 "{version:?}"
             );
+        }
+    }
+
+    #[test]
+    fn dropped_items_reach_clients_before_1_9() {
+        let stack = ItemStack::new(3, &Item::STONE);
+        let mut value = Vec::new();
+        ItemStackSerializer::from(stack.clone())
+            .write(&mut value)
+            .unwrap();
+        for version in [
+            JavaMinecraftVersion::V_1_7_2,
+            JavaMinecraftVersion::V_1_7_6,
+            JavaMinecraftVersion::V_1_8,
+        ] {
+            let mut expected = vec![5 << 5 | 10];
+            write_item_for_version(&stack, version, &mut expected).unwrap();
+            expected.push(watcher::END);
+            let entries = [(8, MetaDataType::ITEM_STACK, value.clone())];
+            assert_eq!(
+                translated(&EntityType::ITEM, &entries, version),
+                expected,
+                "{version:?}"
+            );
+        }
+    }
+
+    /// One value each for 1.8 and 1.7, where `None` has no field for it.
+    #[test]
+    #[expect(clippy::too_many_lines)]
+    fn values_before_1_9_have_the_type_of_the_client() {
+        use JavaMinecraftVersion as V;
+        use MetaDataType as M;
+        use tracked_data as t;
+
+        const BYTE: u8 = 0;
+        const SHORT: u8 = 1 << 5;
+        const INT: u8 = 2 << 5;
+        const STRING: u8 = 4 << 5;
+
+        let mut name = vec![1];
+        name.extend_from_slice(&TextComponent::text("Bob").encode());
+        let mut red_sand = Vec::new();
+        red_sand
+            .write_var_int(&VarInt(i32::from(
+                pumpkin_data::Block::RED_SAND.default_state.id.as_u16(),
+            )))
+            .unwrap();
+        let baby = t::cow::DATA_BABY_ID.id.0;
+
+        for (entity, index, serializer, value, v1_8, v1_7) in [
+            // Swimming was using an item
+            (
+                &EntityType::COW,
+                0,
+                M::BYTE,
+                vec![0b1011_0010],
+                Some(vec![BYTE, 0b10_0010]),
+                Some(vec![BYTE, 0b10_0010]),
+            ),
+            (
+                &EntityType::COW,
+                1,
+                M::INT,
+                vec![0xAC, 2],
+                Some(vec![SHORT | 1, 1, 0x2C]),
+                Some(vec![SHORT | 1, 1, 0x2C]),
+            ),
+            (
+                &EntityType::COW,
+                2,
+                M::OPTIONAL_COMPONENT,
+                name.clone(),
+                Some(vec![STRING | 2, 3, b'B', b'o', b'b']),
+                Some(vec![STRING | 10, 3, b'B', b'o', b'b']),
+            ),
+            (
+                &EntityType::ITEM,
+                2,
+                M::OPTIONAL_COMPONENT,
+                name,
+                Some(vec![STRING | 2, 3, b'B', b'o', b'b']),
+                None,
+            ),
+            // Left-handed, with AI
+            (
+                &EntityType::ZOMBIE,
+                15,
+                M::BYTE,
+                vec![2],
+                Some(vec![BYTE | 15, 0]),
+                None,
+            ),
+            (
+                &EntityType::COW,
+                baby,
+                M::BOOLEAN,
+                vec![1],
+                Some(vec![BYTE | 12, 0xFF]),
+                Some(vec![INT | 12, 0xFF, 0xFF, 0xFF, 0xFF]),
+            ),
+            (
+                &EntityType::HUSK,
+                baby,
+                M::BOOLEAN,
+                vec![1],
+                Some(vec![BYTE | 12, 1]),
+                Some(vec![BYTE | 12, 1]),
+            ),
+            (
+                &EntityType::SHEEP,
+                t::sheep::DATA_WOOL_ID.id.0,
+                M::BYTE,
+                vec![0x1E],
+                Some(vec![BYTE | 16, 0x1E]),
+                Some(vec![BYTE | 16, 0x1E]),
+            ),
+            // Red by dye damage, and by wool color in 1.7
+            (
+                &EntityType::WOLF,
+                t::wolf::DATA_COLLAR_COLOR.id.0,
+                M::INT,
+                vec![14],
+                Some(vec![BYTE | 20, 1]),
+                Some(vec![BYTE | 20, 14]),
+            ),
+            (
+                &EntityType::WOLF,
+                t::wolf::DATA_OWNERUUID_ID.id.0,
+                M::OPTIONAL_LIVING_ENTITY_REFERENCE,
+                vec![0],
+                Some(vec![STRING | 17, 0]),
+                Some(vec![STRING | 17, 0]),
+            ),
+            // Tame and eating
+            (
+                &EntityType::HORSE,
+                t::horse::DATA_ID_FLAGS.id.0,
+                M::BYTE,
+                vec![0x12],
+                Some(vec![INT | 16, 0, 0, 0, 0x22]),
+                Some(vec![INT | 16, 0, 0, 0, 0x22]),
+            ),
+            (
+                &EntityType::ENDERMAN,
+                t::enderman::DATA_CARRY_STATE.id.0,
+                M::OPTIONAL_BLOCK_STATE,
+                red_sand,
+                Some(vec![SHORT | 16, 0, 12, BYTE | 17, 1]),
+                Some(vec![BYTE | 16, 12, BYTE | 17, 1]),
+            ),
+            (
+                &EntityType::ITEM_FRAME,
+                t::item_frame::DATA_ROTATION.id.0,
+                M::INT,
+                vec![6],
+                Some(vec![BYTE | 9, 6]),
+                Some(vec![BYTE | 3, 3]),
+            ),
+            // Every layer but the cape
+            (
+                &EntityType::PLAYER,
+                t::player::DATA_PLAYER_MODE_CUSTOMISATION.id.0,
+                M::BYTE,
+                vec![0x7E],
+                Some(vec![BYTE | 10, 0x7E]),
+                Some(vec![BYTE | 16, 2]),
+            ),
+        ] {
+            let entries = [(index, serializer, value)];
+            for (version, expected) in [(V::V_1_8, v1_8), (V::V_1_7_6, v1_7)] {
+                let mut expected = expected.unwrap_or_default();
+                expected.push(watcher::END);
+                assert_eq!(
+                    translated(entity, &entries, version),
+                    expected,
+                    "{} {index} {version:?}",
+                    entity.resource_name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn horse_flags_make_room_for_the_chest_before_1_11() {
+        let flags = tracked_data::donkey::DATA_ID_FLAGS.id.0;
+        // Tame, bred and with an open mouth
+        let entries = [(flags, MetaDataType::BYTE, vec![0x4A])];
+        for (version, expected) in [
+            (JavaMinecraftVersion::V_1_11, 0x4A),
+            (JavaMinecraftVersion::V_1_10, 0x92),
+        ] {
+            let data = translated(&EntityType::DONKEY, &entries, version);
+            assert_eq!(data[1..], [0, expected, u8::MAX], "{version:?}");
         }
     }
 
