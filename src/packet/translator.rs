@@ -8,6 +8,7 @@ use crate::translate::{
     advancement, animation, attribute, block, chat, chunk, commands, entity, entity_data,
     explosion, game_event, inventory, light, login, movement, particle, player_info, player_spawn,
     plugin_message, recipe, registry, resource_pack, serverbound, sound, tags, team, time,
+    transfer,
 };
 
 type PayloadTranslator = fn(&[u8], JavaMinecraftVersion) -> Option<Vec<u8>>;
@@ -375,6 +376,11 @@ impl PacketTranslator {
             {
                 plugin_message::from_current(raw_payload, version)
             }
+            JavaConnectionState::Config
+                if current_id == ids::clientbound::config::TRANSFER.current() =>
+            {
+                transfer::transfer_from_current(raw_payload, version)
+            }
             _ => None,
         }
     }
@@ -492,6 +498,7 @@ impl PacketTranslator {
             id if id == play::FORGET_LEVEL_CHUNK.current() => chat::forget_level_chunk_from_current,
             id if id == play::SET_PLAYER_TEAM.current() => team::set_player_team_from_current,
             id if id == play::CUSTOM_PAYLOAD.current() => plugin_message::play_from_current,
+            id if id == play::TRANSFER.current() => transfer::transfer_from_current,
             id if id == play::DISCONNECT.current()
                 || id == play::SET_ACTION_BAR_TEXT.current()
                 || id == play::SET_TITLE_TEXT.current()
