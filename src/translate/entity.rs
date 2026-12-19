@@ -169,14 +169,17 @@ pub fn add_entity_from_current(
         }
     }
 
-    let remapped_type = if format == SpawnFormat::V1_7 {
-        VarInt(i32::from(object_type(entity_type_id)))
-    } else {
-        VarInt(i32::from(remap_entity_id_for_version(
-            entity_type_id,
-            version,
-        )))
-    };
+    if format == SpawnFormat::V1_7 {
+        let object = object_from_current(spawn_entity, version)?;
+        let mut buf = Vec::new();
+        object.write_legacy(&mut buf, &version).ok()?;
+        return Some((ids::clientbound::play::ADD_ENTITY.to_id(version), buf));
+    }
+
+    let remapped_type = VarInt(i32::from(remap_entity_id_for_version(
+        entity_type_id,
+        version,
+    )));
     let remapped_data = if entity_type_id == EntityType::FALLING_BLOCK.id {
         u16::try_from(spawn_entity.data.0).map_or(spawn_entity.data, |state_id| {
             VarInt(i32::from(remap_block_state_for_version(state_id, version)))
@@ -195,38 +198,123 @@ pub fn add_entity_from_current(
     Some((ids::clientbound::play::ADD_ENTITY.to_id(version), buf))
 }
 
-/// Object type id of the pre-1.14 spawn packet, from the current entity type id.
-fn object_type(entity_id: u16) -> u8 {
-    match entity_id {
-        10..=17 => 1,
-        74 => 2,
-        3 => 3,
-        82 | 24 | 25 | 26 | 27 | 28 | 29 => 10,
-        140 => 50,
-        44 => 51,
-        4 => 60,
-        122 => 61,
-        42 => 62,
-        54 => 63,
-        121 => 64,
-        46 => 65,
-        153 => 66,
-        117 => 67,
-        78 => 68,
-        52 => 70,
-        75 | 58 => 71,
-        50 => 72,
-        104 => 73,
-        49 => 75,
-        55 => 76,
-        77 => 77,
-        2 => 78,
-        48 => 79,
-        56 => 90,
-        124 => 91,
-        40 => 93,
-        143 => 94,
-        _ => entity_id as u8,
+/// An entity as the object of the pre-1.14 spawn packet, `None` if the client has no object for
+/// it.
+fn object_from_current(
+    mut spawn: CSpawnEntity,
+    version: JavaMinecraftVersion,
+) -> Option<CSpawnEntity> {
+    use JavaMinecraftVersion as V;
+
+    let name = EntityType::from_raw(u16::try_from(spawn.r#type.0).ok()?)?.resource_name;
+    let data = spawn.data.0;
+    // Clients set the velocity only for a data above 0, and up to 1.8 it is not even sent otherwise
+    let (object, since, data) = match name {
+        _ if name.ends_with("_boat") || name.ends_with("_raft") => (1, V::V_1_7_2, 1),
+        "item" => (2, V::V_1_7_2, 1),
+        "area_effect_cloud" => (3, V::V_1_9, 1),
+        "minecart" => (10, V::V_1_7_2, 0),
+        "chest_minecart" => (10, V::V_1_7_2, 1),
+        "furnace_minecart" => (10, V::V_1_7_2, 2),
+        "tnt_minecart" => (10, V::V_1_7_2, 3),
+        "spawner_minecart" => (10, V::V_1_7_2, 4),
+        "hopper_minecart" => (10, V::V_1_7_2, 5),
+        "command_block_minecart" => (10, V::V_1_7_2, 6),
+        "tnt" => (50, V::V_1_7_2, 1),
+        "end_crystal" => (51, V::V_1_7_2, 1),
+        "spectral_arrow" if version >= V::V_1_9 => (91, V::V_1_9, arrow_owner(&spawn, version)),
+        "trident" if version >= V::V_1_13 => (94, V::V_1_13, arrow_owner(&spawn, version)),
+        "arrow" | "spectral_arrow" | "trident" => (60, V::V_1_7_2, arrow_owner(&spawn, version)),
+        "snowball" | "ice_ball" => (61, V::V_1_7_2, 1),
+        "egg" => (62, V::V_1_7_2, 1),
+        "dragon_fireball" if version >= V::V_1_9 => (93, V::V_1_9, 1),
+        "fireball" | "dragon_fireball" => (63, V::V_1_7_2, 1),
+        "small_fireball" => (64, V::V_1_7_2, 1),
+        "ender_pearl" => (65, V::V_1_7_2, 1),
+        "wither_skull" => (66, V::V_1_7_2, 1),
+        "shulker_bullet" => (67, V::V_1_9, 1),
+        // Via's replacement for wind charges
+        "llama_spit" | "wind_charge" | "breeze_wind_charge" => (68, V::V_1_11, 1),
+        "falling_block" => (70, V::V_1_7_2, falling_block_data(data, version)),
+        "item_frame" | "glow_item_frame" => (71, V::V_1_7_2, item_frame_data(&mut spawn, version)?),
+        "eye_of_ender" => (72, V::V_1_7_2, 1),
+        // TODO: the potion is the data before 1.9, but core only sends it as metadata
+        "splash_potion" | "lingering_potion" => (73, V::V_1_7_2, 0),
+        "experience_bottle" => (75, V::V_1_7_2, 1),
+        "firework_rocket" => (76, V::V_1_7_2, 1),
+        "leash_knot" => {
+            block_aligned(&mut spawn, version);
+            (77, V::V_1_7_2, 0)
+        }
+        "armor_stand" => (78, V::V_1_8, 1),
+        "evoker_fangs" => (79, V::V_1_11, 1),
+        // The player it belongs to
+        "fishing_bobber" => (90, V::V_1_7_2, data),
+        _ => return None,
+    };
+    if version < since {
+        return None;
+    }
+    spawn.r#type = VarInt(object);
+    spawn.data = VarInt(data);
+    Some(spawn)
+}
+
+/// The shooter, one higher since 1.9. An arrow without one names itself, as vanilla did.
+fn arrow_owner(spawn: &CSpawnEntity, version: JavaMinecraftVersion) -> i32 {
+    let owner = if spawn.data.0 == 0 {
+        spawn.entity_id.0
+    } else {
+        spawn.data.0
+    };
+    owner + i32::from(version >= JavaMinecraftVersion::V_1_9)
+}
+
+/// The block state: a state id in 1.13, block id and metadata before.
+fn falling_block_data(state_id: i32, version: JavaMinecraftVersion) -> i32 {
+    let state = u16::try_from(state_id).map_or(0, |id| remap_block_state_for_version(id, version));
+    let state = i32::from(state);
+    if version >= JavaMinecraftVersion::V_1_13 {
+        return state;
+    }
+    let (block, metadata) = (state >> 4, state & 0xF);
+    let shift = if version >= JavaMinecraftVersion::V_1_8 {
+        12
+    } else {
+        16
+    };
+    block | metadata << shift
+}
+
+/// The side an item frame faces: the 26.4 index in 1.13, the horizontal one before, when there
+/// were no frames on floors and ceilings. 1.7 wants the position of the block behind the frame.
+fn item_frame_data(spawn: &mut CSpawnEntity, version: JavaMinecraftVersion) -> Option<i32> {
+    let side = spawn.data.0;
+    if version >= JavaMinecraftVersion::V_1_13 {
+        return Some(side);
+    }
+    let (horizontal, behind_x, behind_z) = match side {
+        2 => (2, 0.0, 1.0),  // north
+        3 => (0, 0.0, -1.0), // south
+        4 => (1, 1.0, 0.0),  // west
+        5 => (3, -1.0, 0.0), // east
+        _ => return None,
+    };
+    block_aligned(spawn, version);
+    if version < JavaMinecraftVersion::V_1_8 {
+        spawn.position.x += behind_x;
+        spawn.position.z += behind_z;
+    }
+    Some(horizontal)
+}
+
+/// 1.7 cuts the position off towards 0 to get the block, which is off by one below 0.
+fn block_aligned(spawn: &mut CSpawnEntity, version: JavaMinecraftVersion) {
+    if version < JavaMinecraftVersion::V_1_8 {
+        let position = &mut spawn.position;
+        position.x = position.x.floor();
+        position.y = position.y.floor();
+        position.z = position.z.floor();
     }
 }
 
@@ -413,7 +501,157 @@ pub fn remap_living_mob_type_for_version(entity_id: u16, version: JavaMinecraftV
 mod tests {
     use super::*;
 
-    use pumpkin_protocol::ClientPacket;
+    use pumpkin_protocol::{ClientPacket, ser::NetworkReadExt};
+    use pumpkin_util::math::vector3::Vector3;
+
+    /// Type, position and data of `entity` spawned for a client before 1.14, and whether a
+    /// velocity follows.
+    fn object(
+        entity: &EntityType,
+        data: i32,
+        version: JavaMinecraftVersion,
+    ) -> Option<(u8, [f64; 3], i32, bool)> {
+        let mut current = Vec::new();
+        CSpawnEntity::new(
+            VarInt(40),
+            uuid::Uuid::nil(),
+            VarInt(i32::from(entity.id)),
+            Vector3::new(1.5, 64.5, -2.5),
+            0.0,
+            0.0,
+            0.0,
+            VarInt(data),
+            Vector3::new(0.5, 0.0, 0.0),
+        )
+        .write_packet_data(&mut current, &pumpkin_data::packet::CURRENT_MC_VERSION)
+        .unwrap();
+        let (id, payload) = add_entity_from_current(&current, version)?;
+        assert_eq!(id, ids::clientbound::play::ADD_ENTITY.to_id(version));
+
+        let v1_9 = version >= JavaMinecraftVersion::V_1_9;
+        let mut read = payload.as_slice();
+        assert_eq!(read.get_var_int().unwrap().0, 40);
+        if v1_9 {
+            read.get_uuid().unwrap();
+        }
+        let object = read.get_u8().unwrap();
+        let position = std::array::from_fn(|_| {
+            if v1_9 {
+                read.get_f64_be().unwrap()
+            } else {
+                f64::from(read.get_i32_be().unwrap()) / 32.0
+            }
+        });
+        read.get_u8().unwrap();
+        read.get_u8().unwrap();
+        let data = read.get_i32_be().unwrap();
+        let velocity = !read.is_empty();
+        if velocity {
+            assert_eq!(read.get_i16_be().unwrap(), 4000);
+        }
+        Some((object, position, data, velocity))
+    }
+
+    fn type_and_data(
+        entity: &EntityType,
+        data: i32,
+        version: JavaMinecraftVersion,
+    ) -> Option<(u8, i32)> {
+        object(entity, data, version).map(|(object, _, data, _)| (object, data))
+    }
+
+    /// Types as in the spawn handlers of the 1.7.10, 1.8.9, 1.9, 1.12.2 and 1.13 clients.
+    #[test]
+    fn objects_before_1_14_get_their_type() {
+        use JavaMinecraftVersion as V;
+
+        for (entity, version, expected) in [
+            (&EntityType::OAK_BOAT, V::V_1_12_2, Some((1, 1))),
+            (&EntityType::BAMBOO_CHEST_RAFT, V::V_1_7_6, Some((1, 1))),
+            (&EntityType::ITEM, V::V_1_8, Some((2, 1))),
+            (&EntityType::MINECART, V::V_1_12_2, Some((10, 0))),
+            (&EntityType::HOPPER_MINECART, V::V_1_12_2, Some((10, 5))),
+            (&EntityType::SHULKER_BULLET, V::V_1_12_2, Some((67, 1))),
+            (&EntityType::TRIDENT, V::V_1_13, Some((94, 41))),
+            (&EntityType::TRIDENT, V::V_1_12_2, Some((60, 41))),
+            (&EntityType::SPECTRAL_ARROW, V::V_1_9, Some((91, 41))),
+            (&EntityType::SPECTRAL_ARROW, V::V_1_8, Some((60, 40))),
+            (&EntityType::ICE_BALL, V::V_1_12_2, Some((61, 1))),
+            (&EntityType::WIND_CHARGE, V::V_1_11, Some((68, 1))),
+            (&EntityType::WIND_CHARGE, V::V_1_10, None),
+            (&EntityType::ARMOR_STAND, V::V_1_8, Some((78, 1))),
+            (&EntityType::ARMOR_STAND, V::V_1_7_6, None),
+            (&EntityType::TEXT_DISPLAY, V::V_1_12_2, None),
+        ] {
+            let name = entity.resource_name;
+            assert_eq!(type_and_data(entity, 0, version), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn projectiles_before_1_9_carry_their_velocity() {
+        for entity in [
+            &EntityType::ARROW,
+            &EntityType::SNOWBALL,
+            &EntityType::FIREBALL,
+        ] {
+            let (.., velocity) = object(entity, 0, JavaMinecraftVersion::V_1_8).unwrap();
+            assert!(velocity, "{}", entity.resource_name);
+        }
+    }
+
+    #[test]
+    fn arrows_name_their_shooter() {
+        let arrow = |version| type_and_data(&EntityType::ARROW, 7, version).unwrap().1;
+        assert_eq!(arrow(JavaMinecraftVersion::V_1_8), 7);
+        assert_eq!(arrow(JavaMinecraftVersion::V_1_9), 8);
+        assert_eq!(arrow(JavaMinecraftVersion::V_1_13), 8);
+    }
+
+    #[test]
+    fn falling_blocks_are_id_and_metadata_before_1_13() {
+        let state = i32::from(pumpkin_data::Block::RED_SAND.default_state.id.as_u16());
+        let falling = |version| {
+            type_and_data(&EntityType::FALLING_BLOCK, state, version)
+                .unwrap()
+                .1
+        };
+        // Red sand is sand, id 12, with metadata 1
+        assert_eq!(falling(JavaMinecraftVersion::V_1_7_6), 12 | 1 << 16);
+        assert_eq!(falling(JavaMinecraftVersion::V_1_8), 12 | 1 << 12);
+        assert_eq!(falling(JavaMinecraftVersion::V_1_12_2), 12 | 1 << 12);
+        assert_eq!(falling(JavaMinecraftVersion::V_1_13), 67);
+    }
+
+    #[test]
+    fn item_frames_keep_their_side() {
+        let frame = |side, version| {
+            object(&EntityType::ITEM_FRAME, side, version)
+                .map(|(_, position, data, _)| (position, data))
+        };
+        let same = [1.5, 64.5, -2.5];
+        for (side, horizontal, behind) in [
+            (2, 2, [1.0, 64.0, -2.0]),
+            (3, 0, [1.0, 64.0, -4.0]),
+            (4, 1, [2.0, 64.0, -3.0]),
+            (5, 3, [0.0, 64.0, -3.0]),
+        ] {
+            assert_eq!(
+                frame(side, JavaMinecraftVersion::V_1_13),
+                Some((same, side))
+            );
+            for version in [JavaMinecraftVersion::V_1_8, JavaMinecraftVersion::V_1_12_2] {
+                assert_eq!(frame(side, version), Some((same, horizontal)));
+            }
+            assert_eq!(
+                frame(side, JavaMinecraftVersion::V_1_7_6),
+                Some((behind, horizontal))
+            );
+        }
+        // On the floor
+        assert!(frame(1, JavaMinecraftVersion::V_1_13).is_some());
+        assert_eq!(frame(1, JavaMinecraftVersion::V_1_12_2), None);
+    }
 
     #[test]
     fn standing_mob_gets_the_client_type() {
