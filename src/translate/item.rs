@@ -5,6 +5,7 @@ use pumpkin_data::{
     },
     item_stack::ItemStack,
 };
+use pumpkin_nbt::compound::NbtCompound;
 use pumpkin_protocol::{
     VarInt,
     codec::data_component::serialize,
@@ -21,22 +22,39 @@ use crate::translate::nbt::write_item_nbt;
 
 pub mod component;
 pub mod name;
+mod spawn_egg;
 
-/// The spawn egg of every entity before 1.13.
-const SPAWN_EGG: u16 = 383;
+use spawn_egg::SPAWN_EGG;
+
+fn is_spawn_egg(id: u16, version: JavaMinecraftVersion) -> bool {
+    remap_item_id_for_version(id, version) >> 4 == SPAWN_EGG
+}
 
 /// Id and damage before 1.13 of a 26.4 item, `None` when the client has no such item.
-// TODO: spawn eggs lose their entity: damage before 1.9, NBT since
 fn damaged_item_id(id: u16, version: JavaMinecraftVersion) -> Option<(u16, u16)> {
     let packed = remap_item_id_for_version(id, version);
-    (packed != 0).then_some((packed >> 4, packed & 0xF))
+    match packed >> 4 {
+        _ if packed == 0 => None,
+        SPAWN_EGG => Some((SPAWN_EGG, spawn_egg::damage(id, version))),
+        id => Some((id, packed & 0xF)),
+    }
 }
 
 /// The 26.4 id of an item before 1.13, `0` when unknown.
-// TODO: spawn eggs, see `damaged_item_id`
-pub fn damaged_item_id_to_current(id: u16, damage: i16, version: JavaMinecraftVersion) -> u16 {
+pub fn damaged_item_id_to_current(
+    id: u16,
+    damage: i16,
+    nbt: Option<&NbtCompound>,
+    version: JavaMinecraftVersion,
+) -> u16 {
     if id == SPAWN_EGG {
-        return 0;
+        return spawn_egg::to_current(damage, nbt, version)
+            .or_else(|| {
+                name::original_item(nbt?)
+                    .filter(|item| is_spawn_egg(item.id, version))
+                    .map(|item| item.id)
+            })
+            .unwrap_or(0);
     }
     let Some(packed) = id.checked_mul(16) else {
         return 0;
@@ -142,13 +160,20 @@ fn write_damaged(
 }
 
 /// The item NBT before 1.20.5.
-// TODO: only name and lore; enchantments, wear, colors, contents and the like are missing
+// TODO: only name, lore and the entity of spawn eggs; enchantments, wear, colors, contents and the
+// like are missing
 fn write_nbt(
     stack: &ItemStack,
     version: JavaMinecraftVersion,
     write: &mut Vec<u8>,
 ) -> Result<(), WritingError> {
-    write_item_nbt(name::display_nbt(stack, version), version, write).map_err(WritingError::IoError)
+    let mut nbt = name::display_nbt(stack, version);
+    if let Some(egg) = spawn_egg::nbt(stack.item.id, version) {
+        nbt.get_or_insert_default()
+            .child_tags
+            .extend(egg.child_tags);
+    }
+    write_item_nbt(nbt, version, write).map_err(WritingError::IoError)
 }
 
 /// `ItemFormat::V1_20_5`: count, id, component patch.
@@ -401,17 +426,26 @@ mod tests {
                 );
             }
             assert_eq!(
-                damaged_item_id_to_current(id, i16::from(damage), V::V_1_12_2),
+                damaged_item_id_to_current(id, i16::from(damage), None, V::V_1_12_2),
                 item.id,
                 "{id}:{damage}"
             );
         }
-        // One item for every egg, so the name tells them apart
-        let egg = written(&ItemStack::new(5, &Item::PIG_SPAWN_EGG), V::V_1_12_2);
+        // Only the name tells apart the eggs the client lacks
         let [high, low] = SPAWN_EGG.to_be_bytes();
-        assert_eq!(egg[..5], [high, low, 5, 0, 0]);
-        let name = "§rPig Spawn Egg".as_bytes();
-        assert!(egg.windows(name.len()).any(|bytes| bytes == name));
+        for (item, text, named) in [
+            (&Item::PIG_SPAWN_EGG, "minecraft:pig", false),
+            (&Item::WARDEN_SPAWN_EGG, "§rWarden Spawn Egg", true),
+        ] {
+            let egg = written(&ItemStack::new(5, item), V::V_1_12_2);
+            assert_eq!(egg[..5], [high, low, 5, 0, 0]);
+            let has = |text: &str| {
+                egg.windows(text.len())
+                    .any(|bytes| bytes == text.as_bytes())
+            };
+            assert!(has(text));
+            assert_eq!(has("Name"), named);
+        }
         assert_eq!(
             written(&ItemStack::new(0, &Item::AIR), V::V_1_12_2),
             [0xFF, 0xFF]
@@ -423,12 +457,16 @@ mod tests {
         let version = JavaMinecraftVersion::V_1_12_2;
         for wear in [3, 1000] {
             assert_eq!(
-                damaged_item_id_to_current(278, wear, version),
+                damaged_item_id_to_current(278, wear, None, version),
                 Item::DIAMOND_PICKAXE.id
             );
         }
         // A creeper egg before 1.9, not another item's variant
-        assert_eq!(damaged_item_id_to_current(SPAWN_EGG, 50, version), 0);
+        assert_eq!(damaged_item_id_to_current(SPAWN_EGG, 50, None, version), 0);
+        assert_eq!(
+            damaged_item_id_to_current(SPAWN_EGG, 50, None, JavaMinecraftVersion::V_1_8),
+            Item::CREEPER_SPAWN_EGG.id
+        );
     }
 
     #[test]

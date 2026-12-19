@@ -112,7 +112,7 @@ enum ClientItem {
 }
 
 /// `None` when unreadable: components before 1.21.5 carry no length.
-// TODO: components are dropped, and NBT besides name and lore, and so is the wear of tools before
+// TODO: components are dropped, and NBT besides name, lore and the entity of spawn eggs, and so is the wear of tools before
 // 1.13.
 fn read_legacy_item(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<ClientItem> {
     let (mut id, count, nbt) = match ItemFormat::of(version) {
@@ -122,8 +122,9 @@ fn read_legacy_item(read: &mut &[u8], version: JavaMinecraftVersion) -> Option<C
             };
             let count = read.get_i8().ok()?;
             let damage = read.get_i16_be().ok()?;
-            let id = damaged_item_id_to_current(id, damage, version);
-            (id, i32::from(count), read_item_nbt(read, version)?)
+            let nbt = read_item_nbt(read, version)?;
+            let id = damaged_item_id_to_current(id, damage, nbt.as_ref(), version);
+            (id, i32::from(count), nbt)
         }
         format @ (ItemFormat::V1_13 | ItemFormat::V1_13_2) => {
             let id = if format == ItemFormat::V1_13 {
@@ -1035,6 +1036,39 @@ mod tests {
         let mut expected = vec![0, 36];
         expected.extend(current_untrusted(2, Item::DIRT.id));
         assert_eq!(creative_slot_to_current(&client, version), Some(expected));
+    }
+
+    /// Eggs the client has and eggs it only knows by name, both moved in creative.
+    #[test]
+    fn creative_slots_keep_spawn_eggs() {
+        for version in [
+            JavaMinecraftVersion::V_1_7_6,
+            JavaMinecraftVersion::V_1_8,
+            JavaMinecraftVersion::V_1_9_3,
+            JavaMinecraftVersion::V_1_12_2,
+            JavaMinecraftVersion::V_1_13,
+        ] {
+            for egg in [&Item::SHEEP_SPAWN_EGG, &Item::WARDEN_SPAWN_EGG] {
+                let mut client = vec![0, 36];
+                write_item_for_version(&ItemStack::new(1, egg), version, &mut client).unwrap();
+                let mut expected = vec![0, 36];
+                expected.extend(current_untrusted(1, egg.id));
+                assert_eq!(
+                    creative_slot_to_current(&client, version),
+                    Some(expected),
+                    "{} {version}",
+                    egg.registry_key
+                );
+            }
+        }
+        // As the 1.8 creative menu sends a sheep egg
+        let client = [0, 36, 1, 127, 1, 0, 91, 0];
+        let mut expected = vec![0, 36];
+        expected.extend(current_untrusted(1, Item::SHEEP_SPAWN_EGG.id));
+        assert_eq!(
+            creative_slot_to_current(&client, JavaMinecraftVersion::V_1_8),
+            Some(expected)
+        );
     }
 
     /// What the client got is what it sends back when it moves the item in creative.

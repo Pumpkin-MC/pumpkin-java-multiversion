@@ -46,6 +46,9 @@ fn english(name: &str) -> TextComponent {
 /// axe. `None` when the client has the item.
 // TODO: the player's language; the client has no text of its own for the item
 pub fn substituted_name(item: &Item, version: JavaMinecraftVersion) -> Option<TextComponent> {
+    if super::spawn_egg::client_has(item.id, version) {
+        return None;
+    }
     let client_id = remap_item_id_for_version(item.id, version);
     if client_id == 0 || remap_item_id_from_version(client_id, version) == item.id {
         return None;
@@ -94,6 +97,11 @@ enum Name {
 
 /// Item NBT key for the 26.4 item behind another one. Creative clients send it back.
 const SUBSTITUTED_ITEM: &str = "pumpkin:item";
+
+/// The 26.4 item the client got another one for.
+pub fn original_item(nbt: &NbtCompound) -> Option<&'static Item> {
+    Item::from_registry_key(nbt.get_string(SUBSTITUTED_ITEM)?)
+}
 
 /// Name and lore as the item NBT before 1.20.5, `None` without any.
 pub fn display_nbt(stack: &ItemStack, version: JavaMinecraftVersion) -> Option<NbtCompound> {
@@ -147,13 +155,9 @@ pub fn display_to_current(
     item: &mut u16,
 ) -> Display {
     let format = DisplayFormat::of(version);
-    let original = nbt
-        .get_string(SUBSTITUTED_ITEM)
-        .and_then(Item::from_registry_key)
-        .filter(|original| {
-            remap_item_id_for_version(original.id, version)
-                == remap_item_id_for_version(*item, version)
-        });
+    let original = original_item(nbt).filter(|original| {
+        remap_item_id_for_version(original.id, version) == remap_item_id_for_version(*item, version)
+    });
     let substituted = original.is_some();
     if let Some(original) = original {
         *item = original.id;
