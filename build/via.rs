@@ -14,7 +14,7 @@ use pumpkin_nbt::{Nbt, compound::NbtCompound, deserializer::NbtReadHelperJava};
 /// The mapping folders, searched in order.
 pub const DIRS: [&str; 2] = ["assets/viabackwards/data", "assets/viarewind/data"];
 
-/// The version the newest mapping file maps from: core's version, whose ids the server sends.
+/// The version the newest mapping file maps from. Core's 26.4.1 has the same ids.
 const SOURCE: &str = "V_26_4";
 
 /// The items each version added.

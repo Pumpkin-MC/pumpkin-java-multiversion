@@ -216,6 +216,26 @@ mod tests {
         assert!(slice.is_empty());
     }
 
+    /// 26.4 already has the key exchange, whose request the RSA layout can't read.
+    #[test]
+    fn key_exchange_request_reaches_26_4_unchanged() {
+        let packet = CEncryptionRequest::new(1234, "", b"public_key_bytes", &[], true);
+        let mut payload = Vec::new();
+        packet
+            .write_packet_data(&mut payload, &pumpkin_data::packet::CURRENT_MC_VERSION)
+            .unwrap();
+        let id = ids::clientbound::login::KEY.current();
+        assert_eq!(
+            PacketTranslator::translate_connection_outgoing(
+                JavaConnectionState::Login,
+                id,
+                &payload,
+                JavaMinecraftVersion::V_26_4,
+            ),
+            Some((id, payload))
+        );
+    }
+
     fn login_success_payload() -> (uuid::Uuid, Vec<u8>) {
         let uuid = uuid::Uuid::from_u128(1);
         let session = uuid::Uuid::from_u128(2);

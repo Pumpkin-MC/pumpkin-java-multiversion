@@ -3,6 +3,7 @@ use pumpkin_plugin_api::events_wit::JavaConnectionState;
 use pumpkin_util::version::JavaMinecraftVersion;
 
 use crate::legacy::ids;
+use crate::packet::shares_current_layouts;
 use crate::remap;
 use crate::translate::{
     advancement, animation, attribute, block, chat, chat_message, chunk, commands, effect, entity,
@@ -74,6 +75,7 @@ pub const fn from_wasm_java_version(
         W::V262 => JavaMinecraftVersion::V_26_2,
         W::V263 => JavaMinecraftVersion::V_26_3,
         W::V264 => JavaMinecraftVersion::V_26_4,
+        W::V2641 => JavaMinecraftVersion::V_26_4_1,
         W::Unknown => JavaMinecraftVersion::Unknown,
     }
 }
@@ -138,6 +140,7 @@ pub const fn to_wasm_java_version(
         JavaMinecraftVersion::V_26_2 => W::V262,
         JavaMinecraftVersion::V_26_3 => W::V263,
         JavaMinecraftVersion::V_26_4 => W::V264,
+        JavaMinecraftVersion::V_26_4_1 => W::V2641,
         JavaMinecraftVersion::Unknown => W::Unknown,
     }
 }
@@ -275,6 +278,14 @@ impl PacketTranslator {
         }
 
         let new_id = Self::translate_serverbound_packet_id(packet_id, version)?;
+        // Dropped when unreadable: core would take the rule's name for an id
+        if new_id == ids::serverbound::play::SET_GAME_RULE.current() {
+            return serverbound::set_game_rule_to_current(raw_payload, version)
+                .map(|payload| (new_id, payload));
+        }
+        if shares_current_layouts(version) {
+            return Some((new_id, raw_payload.to_vec()));
+        }
         if serverbound::has_no_counterpart(new_id, version) {
             return None;
         }
@@ -325,7 +336,7 @@ impl PacketTranslator {
         raw_payload: &[u8],
         version: JavaMinecraftVersion,
     ) -> Option<(i32, Vec<u8>)> {
-        if version == CURRENT_MC_VERSION {
+        if shares_current_layouts(version) {
             return None;
         }
         let new_id = serverbound_id(state, packet_id, version)?;
@@ -407,7 +418,7 @@ impl PacketTranslator {
         current_id: i32,
         version: JavaMinecraftVersion,
     ) -> Option<i32> {
-        if version == CURRENT_MC_VERSION {
+        if shares_current_layouts(version) {
             return Some(current_id);
         }
         clientbound_id(state, current_id, version)
@@ -423,7 +434,7 @@ impl PacketTranslator {
         version: JavaMinecraftVersion,
     ) -> Option<(i32, Vec<u8>)> {
         let client_id = Self::translate_connection_outgoing_id(state, current_id, version)?;
-        if version == CURRENT_MC_VERSION {
+        if shares_current_layouts(version) {
             return Some((client_id, raw_payload.to_vec()));
         }
         if version < JavaMinecraftVersion::V_1_8
@@ -450,7 +461,7 @@ impl PacketTranslator {
         raw_payload: &[u8],
         version: JavaMinecraftVersion,
     ) -> Option<(i32, Vec<u8>)> {
-        if version == CURRENT_MC_VERSION {
+        if shares_current_layouts(version) {
             return None;
         }
         if let Some(translate) = Self::play_outgoing_packet(packet_id) {

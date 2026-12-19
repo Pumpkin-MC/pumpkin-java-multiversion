@@ -18,6 +18,7 @@ use pumpkin_plugin_api::{
 };
 
 use crate::legacy::ids;
+use crate::packet::shares_current_layouts;
 use crate::packet::translator::{PacketTranslator, from_wasm_java_version, to_wasm_java_version};
 use crate::translate::{chunk, entity_data, tags};
 use pumpkin_data::packet::CURRENT_MC_VERSION;
@@ -26,8 +27,8 @@ use pumpkin_util::version::JavaMinecraftVersion;
 /// Oldest client with chunks, player info and entity data translated.
 const OLDEST_SUPPORTED: JavaMinecraftVersion = JavaMinecraftVersion::V_1_7_2;
 
-/// The multi-version plugin allowing Minecraft Java clients across versions (1.7.2 - 26.3)
-/// to connect to a Pumpkin 26.4 server.
+/// The multi-version plugin allowing Minecraft Java clients across versions (1.7.2 - 26.4)
+/// to connect to a Pumpkin 26.4.1 server.
 pub struct MultiVersionPlugin;
 
 impl Plugin for MultiVersionPlugin {
@@ -147,7 +148,7 @@ impl EventHandler<PacketSentEvent> for PacketSentHandler {
 fn translate_sent(event: &mut PacketSentEvent) -> bool {
     if let Some(java_player) = event.player.as_java() {
         let version = from_wasm_java_version(java_player.get_version());
-        if version == CURRENT_MC_VERSION {
+        if shares_current_layouts(version) {
             return false;
         }
         let is_join = event.packet_id == ids::clientbound::play::LOGIN.current();
@@ -244,7 +245,7 @@ impl EventHandler<JavaConnectionPacketReceivedEvent> for JavaConnectionPacketRec
 /// Rewrites a serverbound pre-play packet of an older client; false when nothing changed.
 fn translate_connection_received(event: &mut JavaConnectionPacketReceivedEvent) -> bool {
     let version = from_wasm_java_version(event.version);
-    if version == CURRENT_MC_VERSION {
+    if shares_current_layouts(version) {
         return false;
     }
     match PacketTranslator::translate_connection_incoming(
@@ -274,7 +275,7 @@ impl EventHandler<JavaConnectionPacketSentEvent> for JavaConnectionPacketSentHan
 /// Rewrites a clientbound pre-play packet for an older client; false when nothing changed.
 fn translate_connection_sent(event: &mut JavaConnectionPacketSentEvent) -> bool {
     let version = from_wasm_java_version(event.version);
-    if version == CURRENT_MC_VERSION {
+    if shares_current_layouts(version) {
         return false;
     }
     match PacketTranslator::translate_connection_outgoing(

@@ -22,7 +22,7 @@ use serde_json::Value;
 /// next to Pumpkin, as the path dependencies in `Cargo.toml` expect.
 const CORE_ASSETS: &str = "../Pumpkin/assets";
 
-/// The current version's folder name.
+/// Folder name of the current version's data, after the first version that has it.
 const CURRENT: &str = "26_4";
 
 fn datapack_dir(folder: &str) -> PathBuf {

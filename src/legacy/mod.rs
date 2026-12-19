@@ -104,6 +104,7 @@ pub const KNOWN_VERSIONS: &[JavaMinecraftVersion] = &[
     JavaMinecraftVersion::V_26_2,
     JavaMinecraftVersion::V_26_3,
     JavaMinecraftVersion::V_26_4,
+    JavaMinecraftVersion::V_26_4_1,
 ];
 
 /// Where an older client expects a packet.

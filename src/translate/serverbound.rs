@@ -7,7 +7,8 @@ use pumpkin_protocol::{
     java::server::play::{
         ActionType, SBlockEntityTagQuery, SChatCommandSigned, SChatMessage, SClientInformationPlay,
         SInteract, SKeepAlive, SPlayerAbilities, SPlayerPosition, SPlayerPositionRotation,
-        SSetBeacon, SSetCommandBlock, SSetJigsawBlock, SSetStructureBlock, SUseItemOn,
+        SSetBeacon, SSetCommandBlock, SSetGameRule, SSetJigsawBlock, SSetStructureBlock,
+        SUseItemOn,
     },
     ser::{NetworkReadExt, NetworkReadSliceExt, NetworkWriteExt},
 };
@@ -209,6 +210,15 @@ fn reencode<'a, P: ServerPacket<'a> + ClientPacket>(
         .write_packet_data(&mut out, &CURRENT_MC_VERSION)
         .ok()?;
     Some(out)
+}
+
+/// `SET_GAME_RULE`: rules by registry id instead of name since 26.4.1. `None` when core has no such
+/// rule.
+pub fn set_game_rule_to_current(
+    mut payload: &[u8],
+    version: JavaMinecraftVersion,
+) -> Option<Vec<u8>> {
+    reencode::<SSetGameRule>(&mut payload, version)
 }
 
 /// SET_BEACON: effects were -1 instead of absent before 1.19, and counted from 1 before 1.20.2.
@@ -615,6 +625,7 @@ pub fn play_to_current(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::packet::translator::PacketTranslator;
     use pumpkin_protocol::ServerPacket;
 
     const V1_21_11: JavaMinecraftVersion = JavaMinecraftVersion::V_1_21_11;
@@ -669,6 +680,28 @@ mod tests {
                 None
             );
         }
+    }
+
+    #[test]
+    fn game_rules_become_registry_ids() {
+        let id = play::SET_GAME_RULE.to_id(JavaMinecraftVersion::V_26_4);
+        let translate = |rule: &str| {
+            let mut payload = Vec::new();
+            payload.write_var_int(&VarInt(1)).unwrap();
+            payload.write_string(rule).unwrap();
+            payload.write_string("true").unwrap();
+            PacketTranslator::translate_incoming_packet(
+                id,
+                &payload,
+                JavaMinecraftVersion::V_26_4,
+                || (0.0, 0.0),
+            )
+        };
+        assert_eq!(
+            translate("minecraft:command_blocks_work"),
+            Some((play::SET_GAME_RULE.current(), b"\x01\x05\x04true".to_vec()))
+        );
+        assert_eq!(translate("example:unknown"), None);
     }
 
     #[test]

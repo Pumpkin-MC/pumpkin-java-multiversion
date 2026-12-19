@@ -11,8 +11,8 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use pumpkin_data::{
-    block_rotation::Rotation, effect::StatusEffect, item::Item, item_stack::ItemStack,
-    packet::CURRENT_MC_VERSION,
+    block_rotation::Rotation, effect::StatusEffect, game_rules::GameRule, item::Item,
+    item_stack::ItemStack, packet::CURRENT_MC_VERSION,
 };
 use pumpkin_protocol::{
     ClientPacket, ConnectionState, ServerPacket, VarInt,
@@ -24,7 +24,7 @@ use pumpkin_util::{
     version::JavaMinecraftVersion,
 };
 
-use super::{BLOCK, ENTITY, POSITION, UUID, VERSION, empty, nbt_bytes, show, stack, text};
+use super::{BLOCK, ENTITY, POSITION, UUID, VERSIONS, empty, nbt_bytes, show, stack, text};
 use crate::{
     legacy::{
         KNOWN_VERSIONS,
@@ -95,8 +95,8 @@ impl Report {
                 .unwrap_or_else(|error| panic!("{name}: core can't read {version}: {error}"));
             assert!(rest.is_empty(), "{name}: core reads {version} partly");
             let expected = Some((id, encode(&read, CURRENT_MC_VERSION)));
-            // Nothing is lost between the two newest versions
-            if version == VERSION {
+            // Nothing is lost between the newest versions
+            if VERSIONS.contains(&version) {
                 assert_eq!(
                     expected,
                     Some((id, encode(packet, CURRENT_MC_VERSION))),
@@ -361,7 +361,7 @@ fn samples(report: &mut Report) {
         SET_CREATIVE_MODE_SLOT since V_1_20_5 => SSetCreativeSlot::new(36, stack());
         SET_CREATIVE_MODE_SLOT since V_1_20_5 => SSetCreativeSlot::new(36, empty());
         SET_GAME_RULE => SSetGameRule {
-            entries: vec![GameRuleEntry { game_rule_key: "minecraft:pvp", value: "false" }],
+            entries: vec![GameRuleEntry { game_rule: GameRule::Pvp, value: "false" }],
         };
         SET_JIGSAW_BLOCK => SSetJigsawBlock {
             pos: BLOCK,

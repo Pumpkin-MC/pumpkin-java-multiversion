@@ -1,9 +1,9 @@
-//! Safety net for the newest translated version: every clientbound play packet, encoded for the
+//! Safety net for the newest translated versions: every clientbound play packet, encoded for the
 //! current version and translated back, must equal the older layout `pumpkin-protocol` writes.
 //!
 //! The samples are the same for both encodings, so they only use ids that did not move and values
 //! both versions can express. [`KNOWN_DEVIATIONS`] lists what is still wrong; a fix has to remove
-//! its entry. When core moves to a new version, the version it left becomes [`VERSION`].
+//! its entry. When core moves to a new version, the version it left joins [`VERSIONS`].
 //! [`serverbound`] does the same for what clients send.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,7 +37,7 @@ use pumpkin_util::{
     version::JavaMinecraftVersion,
 };
 
-use super::translator::PacketTranslator;
+use super::{shares_current_layouts, translator::PacketTranslator};
 use crate::{
     legacy::ids::{self, clientbound::play},
     translate::entity_data,
@@ -45,8 +45,9 @@ use crate::{
 
 mod serverbound;
 
-/// The version core spoke before the current one.
-const VERSION: JavaMinecraftVersion = JavaMinecraftVersion::V_26_3;
+/// The versions core spoke before the current one, newest first. Core still writes their layouts.
+const VERSIONS: &[JavaMinecraftVersion] =
+    &[JavaMinecraftVersion::V_26_4, JavaMinecraftVersion::V_26_3];
 
 /// Packets whose translation is known to be wrong.
 const KNOWN_DEVIATIONS: &[&str] = &[];
@@ -257,17 +258,23 @@ impl Report {
         packet
             .write_packet_data(&mut current, &CURRENT_MC_VERSION)
             .unwrap();
-        let mut expected = Vec::new();
-        packet.write_packet_data(&mut expected, &VERSION).unwrap();
+        for &version in VERSIONS {
+            let mut expected = Vec::new();
+            packet.write_packet_data(&mut expected, &version).unwrap();
 
-        let actual = entity_data::for_viewer(VIEWER, || {
-            PacketTranslator::translate_outgoing_packet(id.current(), &current, VERSION)
-        });
-        let expected = (id.to_id(VERSION) != -1).then_some((id.to_id(VERSION), expected));
-        if actual != expected {
-            let report = self.deviations.entry(name).or_default();
-            let _ = writeln!(report, "  expected {}", show(expected.as_ref()));
-            let _ = writeln!(report, "  actual   {}", show(actual.as_ref()));
+            let actual = if shares_current_layouts(version) {
+                Some((id.current(), current.clone()))
+            } else {
+                entity_data::for_viewer(VIEWER, || {
+                    PacketTranslator::translate_outgoing_packet(id.current(), &current, version)
+                })
+            };
+            let expected = (id.to_id(version) != -1).then_some((id.to_id(version), expected));
+            if actual != expected {
+                let report = self.deviations.entry(name).or_default();
+                let _ = writeln!(report, "  {version} expected {}", show(expected.as_ref()));
+                let _ = writeln!(report, "  {version} actual   {}", show(actual.as_ref()));
+            }
         }
     }
 }
@@ -703,7 +710,7 @@ fn every_play_packet_matches_the_older_layout() {
     for name in found.difference(&known) {
         let _ = writeln!(message, "{name}\n{}", report.deviations[name]);
     }
-    assert!(message.is_empty(), "not the {VERSION} layout:\n{message}");
+    assert!(message.is_empty(), "not the older layout:\n{message}");
     let fixed: Vec<_> = known.difference(&found).collect();
     assert!(fixed.is_empty(), "remove from KNOWN_DEVIATIONS: {fixed:?}");
 }
@@ -719,4 +726,30 @@ fn every_play_packet_has_a_sample() {
         .filter(|id| !sampled.contains(id))
         .collect();
     assert_eq!(missing, unsampled, "ids without a sample");
+}
+
+/// The ids clients with the current layouts get and send untranslated.
+#[test]
+fn shared_layouts_have_the_current_ids() {
+    use ConnectionState::{Config, HandShake, Login, Play, Status};
+
+    for &version in VERSIONS {
+        if !shares_current_layouts(version) {
+            continue;
+        }
+        for id in 0..256 {
+            for state in [Status, Login, Config, Play] {
+                assert_eq!(
+                    ids::clientbound_id(state, id, version),
+                    ids::clientbound_id(state, id, CURRENT_MC_VERSION)
+                );
+            }
+            for state in [HandShake, Status, Login, Config] {
+                assert_eq!(
+                    ids::serverbound_to_current(state, id, version),
+                    ids::serverbound_to_current(state, id, CURRENT_MC_VERSION)
+                );
+            }
+        }
+    }
 }

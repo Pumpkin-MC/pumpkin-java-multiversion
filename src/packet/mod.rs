@@ -4,6 +4,13 @@ use pumpkin_util::version::JavaMinecraftVersion;
 mod parity;
 pub mod translator;
 
+/// Whether the client's packets are the current ones, except for `SET_GAME_RULE`, which clients send:
+/// 26.4.1 changed nothing else.
+#[must_use]
+pub const fn shares_current_layouts(version: JavaMinecraftVersion) -> bool {
+    version as usize >= JavaMinecraftVersion::V_26_4 as usize
+}
+
 /// Returns whether a given Java edition version is supported by this multiversion plugin.
 #[must_use]
 pub fn is_version_supported(version: JavaMinecraftVersion) -> bool {
@@ -61,5 +68,6 @@ pub fn is_version_supported(version: JavaMinecraftVersion) -> bool {
             | JavaMinecraftVersion::V_26_1
             | JavaMinecraftVersion::V_26_2
             | JavaMinecraftVersion::V_26_3
+            | JavaMinecraftVersion::V_26_4
     )
 }
