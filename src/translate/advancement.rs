@@ -19,6 +19,8 @@ eras! {
         V1_20_2 = V_1_20_2,
         /// Trailing show-advancements flag added.
         V1_21_5 = V_1_21_5,
+        /// Position moved out of the display to the end of the advancement.
+        V26_3 = V_26_3,
     }
 }
 
@@ -75,7 +77,7 @@ pub fn update_advancements_from_current(
         let x = payload.get_f32_be().ok()?;
         let y = payload.get_f32_be().ok()?;
 
-        if has_display {
+        if has_display && format < AdvancementFormat::V26_3 {
             out.write_f32_be(x).ok()?;
             out.write_f32_be(y).ok()?;
         }
@@ -93,10 +95,14 @@ pub fn update_advancements_from_current(
         if format >= AdvancementFormat::V1_20 {
             out.write_bool(send_telemetry).ok()?;
         }
+        if format >= AdvancementFormat::V26_3 {
+            out.write_f32_be(x).ok()?;
+            out.write_f32_be(y).ok()?;
+        }
     }
 
     // Removed ids and progress are unchanged.
-    let rest = if format == AdvancementFormat::V1_21_5 {
+    let rest = if format >= AdvancementFormat::V1_21_5 {
         payload
     } else {
         payload.get(..payload.len().checked_sub(1)?)?

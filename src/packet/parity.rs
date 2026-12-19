@@ -56,8 +56,6 @@ const KNOWN_DEVIATIONS: &[&str] = &[
     "SWING_ANIMATION",
     // Trailing properties of 26.4 are kept
     "TRANSFER",
-    // The position is written into the display, as in 26.2 and older
-    "UPDATE_ADVANCEMENTS",
 ];
 
 /// Packets without a sample, and why.
