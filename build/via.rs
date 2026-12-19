@@ -109,7 +109,16 @@ struct Remap {
     /// Result for an id past the end of the final table; `None` keeps the id.
     lookup_miss: Option<u32>,
     /// Also generate `remap_{name}_from_version`, older ids back to the current ones.
-    reverse: bool,
+    reverse: Option<Reverse>,
+}
+
+/// What an older id becomes when several current ids map to it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reverse {
+    /// The entry the older version has if that is known, else the lowest.
+    Best,
+    /// `0`, like an id without a current one.
+    Unambiguous,
 }
 
 impl Remap {
@@ -121,7 +130,7 @@ impl Remap {
             unmapped: 0,
             chain_miss: None,
             lookup_miss: None,
-            reverse: false,
+            reverse: None,
         }
     }
 
@@ -138,7 +147,12 @@ impl Remap {
     }
 
     const fn reverse(mut self) -> Self {
-        self.reverse = true;
+        self.reverse = Some(Reverse::Best);
+        self
+    }
+
+    const fn unambiguous_reverse(mut self) -> Self {
+        self.reverse = Some(Reverse::Unambiguous);
         self
     }
 }
@@ -157,7 +171,9 @@ const REMAPS: &[Remap] = &[
     Remap::new("block_state", "blockstates", Ty::U16).zero_on_miss(),
     Remap::new("custom_stat_id", "statistics", Ty::U32),
     Remap::new("data_component_type_id", "data_component_type", Ty::U32).reverse(),
-    Remap::new("entity_id", "entities", Ty::U16).zero_on_miss(),
+    Remap::new("entity_id", "entities", Ty::U16)
+        .zero_on_miss()
+        .unambiguous_reverse(),
     Remap::new("item_id", "items", Ty::U16)
         .zero_on_chain_miss()
         .reverse(),
@@ -165,7 +181,9 @@ const REMAPS: &[Remap] = &[
     Remap::new("painting_variant_id", "paintings", Ty::U32),
     Remap::new("particle_id", "particles", Ty::U16).zero_on_chain_miss(),
     Remap::new("slot_display_id", "slot_displays", Ty::U32),
-    Remap::new("sound_id", "sounds", Ty::U16).zero_on_chain_miss(),
+    Remap::new("sound_id", "sounds", Ty::U16)
+        .zero_on_chain_miss()
+        .unambiguous_reverse(),
 ];
 
 /// Every current item by id: its name and the oldest of [`CHAIN`]'s versions with it, `None`
@@ -294,7 +312,7 @@ impl Mappings {
             &lookup_miss,
         );
 
-        if remap.reverse {
+        if let Some(rule) = remap.reverse {
             let size = tables
                 .iter()
                 .flatten()
@@ -314,13 +332,12 @@ impl Mappings {
                     items.check(step, table);
                 }
                 let known = |id| !is_item || items.has(id, step);
+                let back = match rule {
+                    Reverse::Best => reverse(table, size as usize, known),
+                    Reverse::Unambiguous => reverse_unambiguous(table, size as usize),
+                };
                 let ident = format!("{prefix}_REMAP_{version}_TO_{SOURCE}");
-                let _ = writeln!(
-                    out,
-                    "pub static {ident}: &[{}] = &{:?};",
-                    ty.name(),
-                    reverse(table, size as usize, known)
-                );
+                let _ = writeln!(out, "pub static {ident}: &[{}] = &{back:?};", ty.name(),);
                 backward.push((*versions, ident));
             }
             remap_fn(
@@ -328,7 +345,10 @@ impl Mappings {
                 &format!("remap_{name}_from_version"),
                 ty,
                 &backward,
-                "id",
+                match rule {
+                    Reverse::Best => "id",
+                    Reverse::Unambiguous => "0",
+                },
             );
         }
         let _ = writeln!(out, "}}");
@@ -442,6 +462,19 @@ fn reverse(table: &[u32], size: usize, known: impl Fn(usize) -> bool) -> Vec<u32
         }
     }
     result
+}
+
+/// Older ids back to the current ones, `0` for those several current ids share.
+fn reverse_unambiguous(table: &[u32], size: usize) -> Vec<u32> {
+    let mut result = vec![None; size];
+    for (current, &older) in table.iter().enumerate() {
+        result[older as usize] = match result[older as usize] {
+            None => Some(current as u32),
+            Some(_) => Some(0),
+        };
+    }
+    result[0] = None;
+    result.into_iter().map(Option::unwrap_or_default).collect()
 }
 
 /// A mapping section: newer id -> older id, `-1` where the older version has none.
