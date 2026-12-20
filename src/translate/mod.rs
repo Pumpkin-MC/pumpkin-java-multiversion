@@ -75,6 +75,7 @@ pub(crate) mod suggestion;
 pub mod tags;
 pub(crate) mod team;
 pub(crate) mod time;
+pub(crate) mod transaction;
 pub(crate) mod transfer;
 
 /// Reads `P` as 26.4 and writes it for `version`.
