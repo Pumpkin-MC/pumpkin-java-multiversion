@@ -20,7 +20,7 @@ use pumpkin_plugin_api::{
 use crate::legacy::ids;
 use crate::packet::shares_current_layouts;
 use crate::packet::translator::{PacketTranslator, from_wasm_java_version, to_wasm_java_version};
-use crate::translate::{chunk, entity_data, tags};
+use crate::translate::{chunk, entity_data, suggestion, tags};
 use pumpkin_data::packet::CURRENT_MC_VERSION;
 use pumpkin_util::version::JavaMinecraftVersion;
 
@@ -105,17 +105,32 @@ impl Plugin for MultiVersionPlugin {
 struct PacketReceivedHandler;
 
 impl EventHandler<PacketReceivedEvent> for PacketReceivedHandler {
-    async fn handle(&self, _server: Server, event: EventRef<'_, PacketReceivedEvent>) {
-        translate_event(&event, translate_received);
+    async fn handle(&self, server: Server, event: EventRef<'_, PacketReceivedEvent>) {
+        translate_event(&event, |event| translate_received(&server, event));
     }
 }
 
 /// Rewrites a serverbound play packet of an older client; false when nothing changed.
-fn translate_received(event: &mut PacketReceivedEvent) -> bool {
+fn translate_received(server: &Server, event: &mut PacketReceivedEvent) -> bool {
     if let Some(java_player) = event.player.as_java() {
         let version = from_wasm_java_version(java_player.get_version());
         if version == CURRENT_MC_VERSION {
             return false;
+        }
+        if let Some(word) =
+            PacketTranslator::completed_chat_word(event.packet_id, &event.raw_payload, version)
+        {
+            let names = server.get_all_players().into_iter().map(|p| p.get_name());
+            if let Some(payload) = suggestion::names_response(word, names)
+                && let Some(packet_id) = PacketTranslator::translate_clientbound_packet_id(
+                    ids::clientbound::play::COMMAND_SUGGESTIONS.current(),
+                    version,
+                )
+            {
+                java_player.send_raw_packet(packet_id, &payload);
+            }
+            event.cancelled = true;
+            return true;
         }
         // An id with no current counterpart would reach the wrong handler
         match PacketTranslator::translate_incoming_packet(
@@ -203,7 +218,7 @@ fn translate_sent(event: &mut PacketSentEvent) -> bool {
 }
 
 /// Reads the event once, translates it and writes it back only when it changed.
-fn translate_event<E: EventKind>(event: &EventRef<'_, E>, translate: fn(&mut E) -> bool) {
+fn translate_event<E: EventKind>(event: &EventRef<'_, E>, translate: impl FnOnce(&mut E) -> bool) {
     let Ok(mut data) = event.get() else {
         return;
     };

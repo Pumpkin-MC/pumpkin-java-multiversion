@@ -23,7 +23,7 @@ const COMMAND: VarInt = VarInt(0);
 const BARE_COMMAND: VarInt = VarInt(1);
 
 /// COMMAND_SUGGESTION before 1.13. `None` for chat, where core would suggest commands.
-// TODO: player names in chat, which clients complete themselves since 1.13
+/// `chat_word` reads those.
 pub fn request_to_current(
     mut payload: &[u8],
     version: JavaMinecraftVersion,
@@ -41,6 +41,32 @@ pub fn request_to_current(
         return None;
     }
     Some((play::COMMAND_SUGGESTION.current(), out))
+}
+
+/// The word a client before 1.13 completes in chat, where the server suggests player names.
+/// Newer clients do so themselves.
+pub fn chat_word(mut payload: &[u8], version: JavaMinecraftVersion) -> Option<&str> {
+    let text = payload.get_str_borrowed().ok()?;
+    let from_command_block = version >= JavaMinecraftVersion::V_1_9 && payload.get_bool().ok()?;
+    if text.starts_with('/') || from_command_block {
+        return None;
+    }
+    text.rsplit(' ').next()
+}
+
+/// COMMAND_SUGGESTIONS before 1.13 with the names that complete a word in chat.
+pub fn names_response(word: &str, names: impl Iterator<Item = String>) -> Option<Vec<u8>> {
+    let word = word.to_lowercase();
+    let names: Vec<String> = names
+        .filter(|name| name.to_lowercase().starts_with(&word))
+        .collect();
+    let mut out = Vec::new();
+    out.write_var_int(&VarInt(i32::try_from(names.len()).ok()?))
+        .ok()?;
+    for name in &names {
+        out.write_string(name).ok()?;
+    }
+    Some(out)
 }
 
 /// COMMAND_SUGGESTIONS: request id, start, length, then texts with an optional tooltip.
@@ -155,5 +181,30 @@ mod tests {
             request_to_current(b"\x02gi\x01\0", v1_9),
             Some((id, b"\x01\x03/gi".to_vec()))
         );
+    }
+
+    #[test]
+    fn chat_completes_the_last_word() {
+        let v1_8 = JavaMinecraftVersion::V_1_8;
+        let v1_12 = JavaMinecraftVersion::V_1_12_2;
+        assert_eq!(chat_word(b"\x05hi al\0", v1_8), Some("al"));
+        assert_eq!(chat_word(b"\x03hi \0\0", v1_12), Some(""));
+        assert_eq!(
+            chat_word(b"\x02al", JavaMinecraftVersion::V_1_7_6),
+            Some("al")
+        );
+        assert_eq!(chat_word(b"\x03/gi\0", v1_8), None);
+        assert_eq!(chat_word(b"\x02gi\x01\0", v1_12), None);
+    }
+
+    #[test]
+    fn chat_gets_matching_names() {
+        let names = || ["Alex", "Steve", "alice"].map(String::from).into_iter();
+        assert_eq!(
+            names_response("AL", names()).unwrap(),
+            b"\x02\x04Alex\x05alice"
+        );
+        assert_eq!(names_response("bob", names()).unwrap(), b"\0");
+        assert_eq!(names_response("", names()).unwrap()[0], 3);
     }
 }

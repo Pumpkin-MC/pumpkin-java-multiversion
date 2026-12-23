@@ -263,6 +263,22 @@ impl PacketTranslator {
         remap::painting_variant_id_remap::remap_painting_variant_id_for_version(variant_id, version)
     }
 
+    /// The word a client before 1.13 completes in chat, when the packet asks for that.
+    /// The plugin answers it, as core only suggests commands.
+    #[must_use]
+    pub fn completed_chat_word(
+        packet_id: i32,
+        raw_payload: &[u8],
+        version: JavaMinecraftVersion,
+    ) -> Option<&str> {
+        let is_request = version < JavaMinecraftVersion::V_1_13
+            && Self::translate_serverbound_packet_id(packet_id, version)
+                == Some(ids::serverbound::play::COMMAND_SUGGESTION.current());
+        is_request
+            .then(|| suggestion::chat_word(raw_payload, version))
+            .flatten()
+    }
+
     /// Translates an incoming packet (from an older client to 26.4).
     /// Returns the normalized 26.4 packet ID and potentially translated payload.
     /// `rotation` is the player's yaw and pitch, only read for packets that lack them.
