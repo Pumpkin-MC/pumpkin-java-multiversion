@@ -161,6 +161,10 @@ impl EventHandler<PacketSentEvent> for PacketSentHandler {
 
 /// Rewrites a clientbound play packet for an older client; false when nothing changed.
 fn translate_sent(event: &mut PacketSentEvent) -> bool {
+    // Another handler dropped it; translating would still advance per-viewer state.
+    if event.cancelled {
+        return false;
+    }
     if let Some(java_player) = event.player.as_java() {
         let version = from_wasm_java_version(java_player.get_version());
         if shares_current_layouts(version) {
