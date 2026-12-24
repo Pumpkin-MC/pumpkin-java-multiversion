@@ -75,7 +75,10 @@ mod tests {
     fn ping_becomes_unaccepted_window_zero_confirmation() {
         for version in LEGACY {
             let (id, payload) = ping_from_current(&(-12345i32).to_be_bytes(), version).unwrap();
-            assert_eq!(id, ids::clientbound::play::WINDOW_CONFIRMATION.to_id(version));
+            assert_eq!(
+                id,
+                ids::clientbound::play::WINDOW_CONFIRMATION.to_id(version)
+            );
             assert_eq!(payload, [0, 0xCF, 0xC7, 0]);
         }
     }
@@ -84,7 +87,10 @@ mod tests {
     fn ping_outside_short_range_is_dropped() {
         for version in LEGACY {
             assert_eq!(ping_from_current(&40_000i32.to_be_bytes(), version), None);
-            assert_eq!(ping_from_current(&(-40_000i32).to_be_bytes(), version), None);
+            assert_eq!(
+                ping_from_current(&(-40_000i32).to_be_bytes(), version),
+                None
+            );
         }
     }
 
@@ -92,7 +98,10 @@ mod tests {
     fn ping_is_kept_from_1_17() {
         let payload = 7i32.to_be_bytes();
         let (id, out) = ping_from_current(&payload, JavaMinecraftVersion::V_1_17).unwrap();
-        assert_eq!(id, ids::clientbound::play::PING.to_id(JavaMinecraftVersion::V_1_17));
+        assert_eq!(
+            id,
+            ids::clientbound::play::PING.to_id(JavaMinecraftVersion::V_1_17)
+        );
         assert_eq!(out, payload);
     }
 
