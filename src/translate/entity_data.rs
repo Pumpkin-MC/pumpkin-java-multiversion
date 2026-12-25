@@ -128,13 +128,18 @@ static ENTITY_TYPES: LazyLock<Mutex<HashMap<u128, HashMap<i32, u16>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 thread_local! {
-    /// Client whose packet is being translated.
-    static VIEWER: Cell<u128> = const { Cell::new(0) };
+    /// Client whose packet is being translated and whether the packet is cancelled.
+    static VIEWER: Cell<(u128, bool)> = const { Cell::new((0, false)) };
 }
 
 /// Runs `translate` for a packet sent to `viewer`.
 pub fn for_viewer<T>(viewer: u128, translate: impl FnOnce() -> T) -> T {
-    let previous = VIEWER.replace(viewer);
+    for_packet(viewer, false, translate)
+}
+
+/// Cancelled packets still need the viewer's entity types to translate metadata.
+pub(crate) fn for_packet<T>(viewer: u128, cancelled: bool, translate: impl FnOnce() -> T) -> T {
+    let previous = VIEWER.replace((viewer, cancelled));
     let result = translate();
     VIEWER.set(previous);
     result
@@ -152,13 +157,23 @@ pub fn forget_viewer(viewer: u128) {
     types.remove(&viewer);
 }
 
-/// Remembers the type of an entity spawned for an older client.
-/// Only for joined clients, so a packet translated after leave can't bring one back.
-pub fn track_spawn(entity_id: i32, entity_type: u16) {
-    let mut types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(viewed) = types.get_mut(&VIEWER.get()) {
-        viewed.insert(entity_id, entity_type);
+/// Only update joined clients, so a packet translated after leave can't bring one back.
+fn update_entities(update: impl FnOnce(&mut HashMap<i32, u16>)) {
+    let (viewer, cancelled) = VIEWER.get();
+    if cancelled {
+        return;
     }
+    let mut types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(viewed) = types.get_mut(&viewer) {
+        update(viewed);
+    }
+}
+
+/// Remembers the type of an entity spawned for an older client.
+pub fn track_spawn(entity_id: i32, entity_type: u16) {
+    update_entities(|viewed| {
+        viewed.insert(entity_id, entity_type);
+    });
 }
 
 /// REMOVE_ENTITIES: forgets the removed entity types.
@@ -168,12 +183,11 @@ pub fn remove_entities_from_current(
 ) -> Option<Vec<u8>> {
     let mut read = payload;
     let ids = read.get_list(|read| read.get_var_int()).ok()?;
-    let mut types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(viewed) = types.get_mut(&VIEWER.get()) {
+    update_entities(|viewed| {
         for &VarInt(id) in &ids {
             viewed.remove(&id);
         }
-    }
+    });
     if version <= JavaMinecraftVersion::V_1_7_6 {
         if ids.is_empty() {
             return None;
@@ -197,7 +211,7 @@ pub fn remove_entities_from_current(
 
 pub fn entity_type(entity_id: i32) -> Option<u16> {
     let types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
-    types.get(&VIEWER.get())?.get(&entity_id).copied()
+    types.get(&VIEWER.get().0)?.get(&entity_id).copied()
 }
 
 fn copy(read: &mut &[u8], len: usize, out: &mut Vec<u8>) -> Option<()> {
@@ -1178,6 +1192,30 @@ mod tests {
                 "{version:?}"
             );
         }
+    }
+
+    #[test]
+    fn cancelled_packets_translate_without_changing_tracked_entities() {
+        use crate::legacy::ids::clientbound::play::REMOVE_ENTITIES;
+        use crate::packet::translator::PacketTranslator;
+
+        join_viewer(3);
+        for_viewer(3, || {
+            track_spawn(7, EntityType::COW.id);
+            for_packet(3, true, || {
+                assert_eq!(entity_type(7), Some(EntityType::COW.id));
+                track_spawn(8, EntityType::ITEM.id);
+                let version = JavaMinecraftVersion::V_1_17;
+                let id = REMOVE_ENTITIES.current();
+                assert_eq!(
+                    PacketTranslator::translate_outgoing_packet(id, &[1, 7], version),
+                    Some((REMOVE_ENTITIES.to_id(version), vec![7]))
+                );
+            });
+            assert_eq!(entity_type(7), Some(EntityType::COW.id));
+            assert_eq!(entity_type(8), None);
+        });
+        forget_viewer(3);
     }
 
     #[test]
