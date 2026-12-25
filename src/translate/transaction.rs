@@ -18,11 +18,12 @@ use crate::legacy::ids;
 /// PING for the client's version: unchanged since 1.17, a window-0 confirmation before.
 #[must_use]
 pub fn ping_from_current(payload: &[u8], version: JavaMinecraftVersion) -> Option<(i32, Vec<u8>)> {
+    let bytes: [u8; 4] = payload.try_into().ok()?;
     if version >= JavaMinecraftVersion::V_1_17 {
         let id = ids::clientbound::play::PING.to_id(version);
         return (id >= 0).then(|| (id, payload.to_vec()));
     }
-    let id = i32::from_be_bytes(payload.get(..4)?.try_into().ok()?);
+    let id = i32::from_be_bytes(bytes);
     let action = i16::try_from(id).ok()?;
     let packet_id = ids::clientbound::play::WINDOW_CONFIRMATION.to_id(version);
     if packet_id < 0 {
@@ -47,7 +48,7 @@ pub fn is_window_confirmation(packet_id: i32, version: JavaMinecraftVersion) -> 
 /// since 26.4 has no container transactions.
 #[must_use]
 pub fn window_confirmation_to_current(payload: &[u8]) -> Option<(i32, Vec<u8>)> {
-    let [window, high, low, ..] = *payload else {
+    let [window, high, low, _accepted] = *payload else {
         return None;
     };
     if window != 0 {
@@ -122,7 +123,23 @@ mod tests {
     #[test]
     fn confirmation_of_another_window_is_dropped() {
         assert_eq!(window_confirmation_to_current(&[3, 0, 1, 1]), None);
-        assert_eq!(window_confirmation_to_current(&[0, 1]), None);
+    }
+
+    #[test]
+    fn malformed_transaction_lengths_are_dropped() {
+        let packet = [0, 0, 1, 1, 0];
+        for len in [0, 1, 2, 3, 5] {
+            let payload = &packet[..len];
+            assert_eq!(window_confirmation_to_current(payload), None);
+            assert_eq!(
+                ping_from_current(payload, JavaMinecraftVersion::V_1_8),
+                None
+            );
+            assert_eq!(
+                ping_from_current(payload, JavaMinecraftVersion::V_1_17),
+                None
+            );
+        }
     }
 
     #[test]
