@@ -74,8 +74,9 @@ pub const fn from_wasm_java_version(
         W::V261 => JavaMinecraftVersion::V_26_1,
         W::V262 => JavaMinecraftVersion::V_26_2,
         W::V263 => JavaMinecraftVersion::V_26_3,
+        // TODO: 26.4.1 clients end up here too, as WIT 0.2.1 has no variant for them. Waits on
+        // Pumpkin to give plugins a Java player's protocol version
         W::V264 => JavaMinecraftVersion::V_26_4,
-        W::V2641 => JavaMinecraftVersion::V_26_4_1,
         W::Unknown => JavaMinecraftVersion::Unknown,
     }
 }
@@ -139,8 +140,7 @@ pub const fn to_wasm_java_version(
         JavaMinecraftVersion::V_26_1 => W::V261,
         JavaMinecraftVersion::V_26_2 => W::V262,
         JavaMinecraftVersion::V_26_3 => W::V263,
-        JavaMinecraftVersion::V_26_4 => W::V264,
-        JavaMinecraftVersion::V_26_4_1 => W::V2641,
+        JavaMinecraftVersion::V_26_4 | JavaMinecraftVersion::V_26_4_1 => W::V264,
         JavaMinecraftVersion::Unknown => W::Unknown,
     }
 }

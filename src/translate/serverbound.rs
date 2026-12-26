@@ -214,11 +214,14 @@ fn reencode<'a, P: ServerPacket<'a> + ClientPacket>(
 
 /// `SET_GAME_RULE`: rules by registry id instead of name since 26.4.1. `None` when core has no such
 /// rule.
-pub fn set_game_rule_to_current(
-    mut payload: &[u8],
-    version: JavaMinecraftVersion,
-) -> Option<Vec<u8>> {
-    reencode::<SSetGameRule>(&mut payload, version)
+pub fn set_game_rule_to_current(payload: &[u8], version: JavaMinecraftVersion) -> Option<Vec<u8>> {
+    let read_as = |version| reencode::<SSetGameRule>(&mut { payload }, version);
+    // TODO: drop the fallback once `from_wasm_java_version` tells 26.4.1 clients from 26.4 ones
+    read_as(version).or_else(|| {
+        (version == JavaMinecraftVersion::V_26_4)
+            .then(|| read_as(CURRENT_MC_VERSION))
+            .flatten()
+    })
 }
 
 /// SET_BEACON: effects were -1 instead of absent before 1.19, and counted from 1 before 1.20.2.
@@ -702,6 +705,19 @@ mod tests {
             Some((play::SET_GAME_RULE.current(), b"\x01\x05\x04true".to_vec()))
         );
         assert_eq!(translate("example:unknown"), None);
+    }
+
+    #[test]
+    fn game_rules_of_26_4_1_clients_taken_for_26_4_are_kept() {
+        let current = b"\x02\x05\x04true\x06\x05false";
+        assert_eq!(
+            set_game_rule_to_current(current, JavaMinecraftVersion::V_26_4),
+            Some(current.to_vec())
+        );
+        assert_eq!(
+            set_game_rule_to_current(current, JavaMinecraftVersion::V_26_3),
+            None
+        );
     }
 
     #[test]
