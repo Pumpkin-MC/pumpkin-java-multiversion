@@ -47,3 +47,7 @@ Drop the `.wasm` into your Pumpkin server's `plugins` folder and restart.
 ## Credits
 
 Mappings are from [ViaVersion](https://github.com/ViaVersion), see [assets/NOTICE.md](assets/NOTICE.md).
+
+## License
+
+Licensed under the [GNU General Public License v3.0](LICENSE), like Pumpkin and the Via mappings this plugin is built with. Minecraft data stays under Mojang's terms, see [assets/NOTICE.md](assets/NOTICE.md).

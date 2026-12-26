@@ -6,8 +6,9 @@ This repository contains data files, protocol mappings, and game assets necessar
 
 ### Protocol Version Translation (ViaVersion / ViaBackwards / ViaRewind)
 * **Files**: `assets/viabackwards/`, `assets/viarewind/`
+* **Source**: [ViaBackwards](https://github.com/ViaVersion/ViaBackwards) and [ViaRewind](https://github.com/ViaVersion/ViaRewind).
 * **Copyright**: © ViaVersion contributors (https://github.com/ViaVersion).
-* **License**: GPLv3 / MIT.
+* **License**: GPL-3.0, see [LICENSE](../LICENSE).
 
 ---
 
