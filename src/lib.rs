@@ -167,16 +167,18 @@ fn translate_sent(event: &mut PacketSentEvent) -> bool {
             return false;
         }
         let is_join = event.packet_id == ids::clientbound::play::LOGIN.current();
-        if is_join {
-            entity_data::join_viewer(viewer(&event.player));
+        let viewer = viewer(&event.player);
+        if is_join && !event.cancelled {
+            entity_data::join_viewer(viewer);
         }
         // Versions below 1.18 want light as its own packet; chunk::chunk_from_current only
         // produces the chunk half, so keep the original payload to build it separately.
-        let chunk_payload = (event.packet_id
-            == ids::clientbound::play::LEVEL_CHUNK_WITH_LIGHT.current())
+        let chunk_payload = (!event.cancelled
+            && event.packet_id == ids::clientbound::play::LEVEL_CHUNK_WITH_LIGHT.current())
         .then(|| event.raw_payload.clone());
-        // A current id means a different packet to the client, so drop what has none
-        match entity_data::for_viewer(viewer(&event.player), || {
+        // A later listener can undo cancellation. Translate the primary packet even
+        // then, but leave viewer state and extra packets alone while cancelled.
+        match entity_data::for_packet(viewer, event.cancelled, || {
             PacketTranslator::translate_outgoing_packet(
                 event.packet_id,
                 &event.raw_payload,
