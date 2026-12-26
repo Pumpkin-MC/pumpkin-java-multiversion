@@ -19,7 +19,7 @@ use pumpkin_plugin_api::{
 
 use crate::legacy::ids;
 use crate::packet::shares_current_layouts;
-use crate::packet::translator::{PacketTranslator, from_wasm_java_version, to_wasm_java_version};
+use crate::packet::translator::PacketTranslator;
 use crate::translate::{chunk, entity_data, suggestion, tags};
 use pumpkin_data::packet::CURRENT_MC_VERSION;
 use pumpkin_util::version::JavaMinecraftVersion;
@@ -51,12 +51,12 @@ impl Plugin for MultiVersionPlugin {
     async fn on_load(&self, context: Context) -> Result<(), String> {
         tracing::info!("Loading Pumpkin Java Multi-Version Plugin...");
 
-        let versions: Vec<_> = crate::legacy::KNOWN_VERSIONS
+        let protocols: Vec<_> = crate::legacy::KNOWN_VERSIONS
             .iter()
             .filter(|&&version| version >= OLDEST_SUPPORTED && version != CURRENT_MC_VERSION)
-            .map(|&version| to_wasm_java_version(version))
+            .map(JavaMinecraftVersion::protocol_number)
             .collect();
-        context.register_java_versions(&versions);
+        context.register_java_versions(&protocols);
 
         // Highest for incoming, Lowest for outgoing
         context.register_event_handler::<PacketReceivedEvent, _>(
@@ -113,7 +113,7 @@ impl EventHandler<PacketReceivedEvent> for PacketReceivedHandler {
 /// Rewrites a serverbound play packet of an older client; false when nothing changed.
 fn translate_received(server: &Server, event: &mut PacketReceivedEvent) -> bool {
     if let Some(java_player) = event.player.as_java() {
-        let version = from_wasm_java_version(java_player.get_version());
+        let version = JavaMinecraftVersion::from_protocol(java_player.get_protocol_version());
         if version == CURRENT_MC_VERSION {
             return false;
         }
@@ -162,7 +162,7 @@ impl EventHandler<PacketSentEvent> for PacketSentHandler {
 /// Rewrites a clientbound play packet for an older client; false when nothing changed.
 fn translate_sent(event: &mut PacketSentEvent) -> bool {
     if let Some(java_player) = event.player.as_java() {
-        let version = from_wasm_java_version(java_player.get_version());
+        let version = JavaMinecraftVersion::from_protocol(java_player.get_protocol_version());
         if shares_current_layouts(version) {
             return false;
         }
@@ -259,7 +259,7 @@ impl EventHandler<JavaConnectionPacketReceivedEvent> for JavaConnectionPacketRec
 
 /// Rewrites a serverbound pre-play packet of an older client; false when nothing changed.
 fn translate_connection_received(event: &mut JavaConnectionPacketReceivedEvent) -> bool {
-    let version = from_wasm_java_version(event.version);
+    let version = JavaMinecraftVersion::from_protocol(event.protocol_version);
     if shares_current_layouts(version) {
         return false;
     }
@@ -289,7 +289,7 @@ impl EventHandler<JavaConnectionPacketSentEvent> for JavaConnectionPacketSentHan
 
 /// Rewrites a clientbound pre-play packet for an older client; false when nothing changed.
 fn translate_connection_sent(event: &mut JavaConnectionPacketSentEvent) -> bool {
-    let version = from_wasm_java_version(event.version);
+    let version = JavaMinecraftVersion::from_protocol(event.protocol_version);
     if shares_current_layouts(version) {
         return false;
     }
