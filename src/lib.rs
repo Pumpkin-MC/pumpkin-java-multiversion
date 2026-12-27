@@ -56,7 +56,7 @@ impl Plugin for MultiVersionPlugin {
             .filter(|&&version| version >= OLDEST_SUPPORTED && version != CURRENT_MC_VERSION)
             .map(JavaMinecraftVersion::protocol_number)
             .collect();
-        context.register_java_versions(&protocols);
+        context.register_java_versions(&protocols)?;
 
         // Highest for incoming, Lowest for outgoing
         context.register_event_handler::<PacketReceivedEvent, _>(
