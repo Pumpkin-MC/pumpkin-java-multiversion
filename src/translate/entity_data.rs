@@ -137,7 +137,8 @@ pub fn for_viewer<T>(viewer: u128, translate: impl FnOnce() -> T) -> T {
     for_packet(viewer, false, translate)
 }
 
-/// Cancelled packets still need the viewer's entity types to translate metadata.
+/// Like [`for_viewer`], for a packet that may already be cancelled. A later listener can still send
+/// it, so spawns are tracked either way and only a cancelled removal leaves the tracked types alone.
 pub(crate) fn for_packet<T>(viewer: u128, cancelled: bool, translate: impl FnOnce() -> T) -> T {
     let previous = VIEWER.replace((viewer, cancelled));
     let result = translate();
@@ -157,37 +158,32 @@ pub fn forget_viewer(viewer: u128) {
     types.remove(&viewer);
 }
 
-/// Only update joined clients, so a packet translated after leave can't bring one back.
-fn update_entities(update: impl FnOnce(&mut HashMap<i32, u16>)) {
-    let (viewer, cancelled) = VIEWER.get();
-    if cancelled {
-        return;
-    }
-    let mut types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(viewed) = types.get_mut(&viewer) {
-        update(viewed);
-    }
-}
-
 /// Remembers the type of an entity spawned for an older client.
+/// Only for joined clients, so a packet translated after leave can't bring one back.
 pub fn track_spawn(entity_id: i32, entity_type: u16) {
-    update_entities(|viewed| {
+    let mut types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(viewed) = types.get_mut(&VIEWER.get().0) {
         viewed.insert(entity_id, entity_type);
-    });
+    }
 }
 
-/// REMOVE_ENTITIES: forgets the removed entity types.
+/// REMOVE_ENTITIES: forgets the removed entity types, unless the client keeps the entities because
+/// the packet is cancelled.
 pub fn remove_entities_from_current(
     payload: &[u8],
     version: JavaMinecraftVersion,
 ) -> Option<Vec<u8>> {
     let mut read = payload;
     let ids = read.get_list(|read| read.get_var_int()).ok()?;
-    update_entities(|viewed| {
-        for &VarInt(id) in &ids {
-            viewed.remove(&id);
+    let (viewer, cancelled) = VIEWER.get();
+    if !cancelled {
+        let mut types = ENTITY_TYPES.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(viewed) = types.get_mut(&viewer) {
+            for &VarInt(id) in &ids {
+                viewed.remove(&id);
+            }
         }
-    });
+    }
     if version <= JavaMinecraftVersion::V_1_7_6 {
         if ids.is_empty() {
             return None;
@@ -1195,25 +1191,30 @@ mod tests {
     }
 
     #[test]
-    fn cancelled_packets_translate_without_changing_tracked_entities() {
+    fn cancelled_removal_keeps_entities_and_cancelled_spawn_is_tracked() {
         use crate::legacy::ids::clientbound::play::REMOVE_ENTITIES;
         use crate::packet::translator::PacketTranslator;
 
+        let remove_cow = || {
+            let version = JavaMinecraftVersion::V_1_17;
+            let id = REMOVE_ENTITIES.current();
+            assert_eq!(
+                PacketTranslator::translate_outgoing_packet(id, &[1, 7], version),
+                Some((REMOVE_ENTITIES.to_id(version), vec![7]))
+            );
+        };
         join_viewer(3);
+        for_viewer(3, || track_spawn(7, EntityType::COW.id));
+        for_packet(3, true, || {
+            remove_cow();
+            track_spawn(8, EntityType::ITEM.id);
+        });
         for_viewer(3, || {
-            track_spawn(7, EntityType::COW.id);
-            for_packet(3, true, || {
-                assert_eq!(entity_type(7), Some(EntityType::COW.id));
-                track_spawn(8, EntityType::ITEM.id);
-                let version = JavaMinecraftVersion::V_1_17;
-                let id = REMOVE_ENTITIES.current();
-                assert_eq!(
-                    PacketTranslator::translate_outgoing_packet(id, &[1, 7], version),
-                    Some((REMOVE_ENTITIES.to_id(version), vec![7]))
-                );
-            });
+            // The client still has the cow, and a later listener may have sent the item
             assert_eq!(entity_type(7), Some(EntityType::COW.id));
-            assert_eq!(entity_type(8), None);
+            assert_eq!(entity_type(8), Some(EntityType::ITEM.id));
+            remove_cow();
+            assert_eq!(entity_type(7), None);
         });
         forget_viewer(3);
     }
