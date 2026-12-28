@@ -9,7 +9,7 @@ use crate::translate::{
     advancement, animation, attribute, block, chat, chat_message, chunk, commands, effect, entity,
     entity_data, explosion, game_event, inventory, light, login, menu, movement, particle,
     player_info, player_spawn, plugin_message, recipe, registry, resource_pack, serverbound, sound,
-    suggestion, tags, team, time, transfer,
+    suggestion, tags, team, time, transaction, transfer,
 };
 
 type PayloadTranslator = fn(&[u8], JavaMinecraftVersion) -> Option<Vec<u8>>;
@@ -293,6 +293,10 @@ impl PacketTranslator {
             return None;
         }
 
+        // Before 1.17 the echo of a PING arrives as a container transaction, which 26.4 lacks
+        if transaction::is_window_confirmation(packet_id, version) {
+            return transaction::window_confirmation_to_current(raw_payload);
+        }
         let new_id = Self::translate_serverbound_packet_id(packet_id, version)?;
         // Dropped when unreadable: core would take the rule's name for an id
         if new_id == ids::serverbound::play::SET_GAME_RULE.current() {
@@ -503,6 +507,7 @@ impl PacketTranslator {
                 movement::position_sync_from_current
             }
             id if id == play::SWING_ANIMATION.current() => animation::swing_from_current,
+            id if id == play::PING.current() => transaction::ping_from_current,
             id if id == play::PLAYER_INFO_UPDATE.current() => {
                 player_info::player_info_packet_from_current
             }
